@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" viewBox="0 0 1240 840" width="1240" height="840" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#57606a"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1757ac"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1a7f37"/></marker>
+    <style>
+      .box { fill: #fff; stroke: #d0d7de; stroke-width: 1.2 }
+      .t { font-size: 15px; font-weight: 650; fill: #1f2328 }
+      .s { font-size: 12.5px; fill: #57606a }
+      .m { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; fill: #1f2328; white-space: pre }
+      .h { font-size: 12px; font-weight: 700; letter-spacing: .08em; fill: #8c959f }
+      .lane { font-size: 13px; font-weight: 700 }
+      .ln { stroke: #57606a; stroke-width: 1.6; fill: none; marker-end: url(#a) }
+      .lb { font-size: 11.5px; fill: #57606a }
+    </style>
+  </defs>
+  <rect width="1240" height="840" rx="14" fill="#ffffff"/>
+
+  <!-- column headers -->
+  <text class="h" x="40" y="42">SOURCE</text>
+  <text class="h" x="320" y="42">BUILD (YOUR MAC)</text>
+  <text class="h" x="640" y="42">CLOUDFLARE</text>
+  <text class="h" x="970" y="42">IN THE BROWSER</text>
+  <line x1="40" y1="52" x2="1200" y2="52" stroke="#eaeef2"/>
+
+  <!-- lane labels -->
+  <rect x="40" y="66" width="176" height="24" rx="12" fill="#e8f0fb"/>
+  <text class="lane" x="54" y="83" fill="#1757ac">History, rebuilt weekly</text>
+  <rect x="40" y="500" width="160" height="24" rx="12" fill="#e6f4ea"/>
+  <text class="lane" x="54" y="517" fill="#1a7f37">Recent hours, hourly</text>
+
+  <!-- ===== history lane ===== -->
+  <rect class="box" x="40" y="104" width="230" height="214" rx="10"/>
+  <text class="t" x="56" y="130">EIA Open Data API v2</text>
+  <text class="s" x="56" y="150">Hourly Electric Grid Monitor</text>
+  <text class="s" x="56" y="167">(Form EIA-930)</text>
+  <text class="m" x="56" y="193">electricity/rto/</text>
+  <text class="m" x="56" y="211">  fuel-type-data</text>
+  <text class="m" x="56" y="229">  region-data</text>
+  <text class="s" x="56" y="255">69 balancing authorities and</text>
+  <text class="s" x="56" y="272">14 regions, hourly UTC since 2019</text>
+  <text class="s" x="56" y="296">Published about a day behind</text>
+
+  <rect class="box" x="320" y="104" width="260" height="96" rx="10"/>
+  <text class="t" x="336" y="130">pipeline/backfill.py</text>
+  <text class="s" x="336" y="152">One Parquet file per month, paged</text>
+  <text class="s" x="336" y="169">5,000 rows at a time. Resumable;</text>
+  <text class="s" x="336" y="186">the last two months always refetch</text>
+
+  <rect class="box" x="320" y="220" width="260" height="96" rx="10"/>
+  <text class="t" x="336" y="246">pipeline/checks.py</text>
+  <text class="s" x="336" y="268">Gaps, duplicates, negatives, fuel</text>
+  <text class="s" x="336" y="285">totals vs net generation, demand</text>
+  <text class="s" x="336" y="302">spikes. --strict stops a bad build</text>
+
+  <rect class="box" x="320" y="336" width="260" height="140" rx="10"/>
+  <text class="t" x="336" y="362">pipeline/build_parquet.py</text>
+  <text class="s" x="336" y="384">Cleans, flags and precomputes</text>
+  <text class="s" x="336" y="401">carbon intensity and fuel shares</text>
+  <text class="s" x="336" y="425">One file per year, sorted by BA</text>
+  <text class="s" x="336" y="442">then hour, so a browser can read</text>
+  <text class="s" x="336" y="459">one BA without the rest</text>
+
+  <rect class="box" x="640" y="104" width="270" height="264" rx="10" stroke="#f38020" stroke-width="1.6"/>
+  <text class="t" x="656" y="130">R2 bucket: gridmix</text>
+  <text class="m" x="656" y="156">manifest.json</text>
+  <text class="m" x="656" y="174">hourly/YYYY.parquet  mix, CO2e</text>
+  <text class="m" x="656" y="192">fuel/YYYY.parquet    by fuel</text>
+  <text class="m" x="656" y="210">region/YYYY.parquet  demand</text>
+  <text class="m" x="656" y="228">respondents.json</text>
+  <text class="m" x="656" y="246">factors.json</text>
+  <text class="m" x="656" y="264">quality.json</text>
+  <text class="m" x="656" y="290">recent.json          gzipped</text>
+  <text class="s" x="656" y="320">Public r2.dev URL, CORS exposes</text>
+  <text class="s" x="656" y="337">Content-Range. About 240 MB</text>
+
+  <rect class="box" x="640" y="388" width="270" height="88" rx="10" stroke="#f38020" stroke-width="1.6"/>
+  <text class="t" x="656" y="414">Pages: grid-mix-live</text>
+  <text class="m" x="656" y="438">app/index.html</text>
+  <text class="s" x="656" y="460">Static. Deployed with deploy.sh</text>
+
+  <rect class="box" x="970" y="104" width="230" height="602" rx="10" stroke="#1757ac" stroke-width="1.8"/>
+  <text class="t" x="986" y="130">Grid Mix Live</text>
+  <text class="s" x="986" y="149" fill="#1757ac">grid-mix-live.pages.dev</text>
+  <text class="s" x="986" y="176">DuckDB WASM runs SQL on the</text>
+  <text class="s" x="986" y="193">yearly Parquet files over HTTP</text>
+  <text class="s" x="986" y="210">range requests, fetching only</text>
+  <text class="s" x="986" y="227">the row groups a view needs.</text>
+  <text class="s" x="986" y="251">recent.json fills in the newest</text>
+  <text class="s" x="986" y="268">hours and wins where they</text>
+  <text class="s" x="986" y="285">overlap.</text>
+  <text class="t" x="986" y="322" style="font-size:13.5px">Fuel mix</text>
+  <text class="s" x="986" y="342">Hourly generation by fuel for</text>
+  <text class="s" x="986" y="359">any BA or region</text>
+  <text class="t" x="986" y="396" style="font-size:13.5px">Carbon intensity</text>
+  <text class="s" x="986" y="416">gCO2e per kWh from lifecycle</text>
+  <text class="s" x="986" y="433">emission factors</text>
+  <text class="t" x="986" y="470" style="font-size:13.5px">Compare</text>
+  <text class="s" x="986" y="490">BAs and regions side by side,</text>
+  <text class="s" x="986" y="507">by hour, day, season or year</text>
+  <text class="t" x="986" y="544" style="font-size:13.5px">Data quality</text>
+  <text class="s" x="986" y="564">Every gap, flag and mismatch</text>
+  <text class="s" x="986" y="581">checks.py found, shown openly</text>
+  <text class="s" x="986" y="618">Deep links for any view:</text>
+  <text class="m" x="986" y="638">#ba=CISO&amp;view=mix</text>
+
+  <!-- history arrows -->
+  <path class="ln" d="M270,152 H314"/>
+  <path class="ln" d="M450,200 V214"/>
+  <path class="ln" d="M450,316 V330"/>
+  <path class="ln" d="M580,406 H620 V210 H634"/>
+  <text class="lb" x="585" y="398">upload</text>
+  <path class="ln" d="M910,192 H964" stroke="#1757ac" marker-end="url(#ab)"/>
+  <text class="lb" x="914" y="182">range</text>
+  <text class="lb" x="914" y="210">requests</text>
+  <path class="ln" d="M910,432 H964"/>
+  <text class="lb" x="918" y="424">serves</text>
+
+  <!-- ===== recent lane ===== -->
+  <rect class="box" x="320" y="538" width="260" height="168" rx="10" stroke="#1a7f37" stroke-width="1.6"/>
+  <text class="t" x="336" y="564">GitHub Actions: recent.yml</text>
+  <text class="s" x="336" y="584">Every hour at :17</text>
+  <text class="m" x="336" y="608">pipeline/recent.py</text>
+  <text class="s" x="336" y="632">Fetches every hour since the last</text>
+  <text class="s" x="336" y="649">build (48 hours to 31 days back)</text>
+  <text class="s" x="336" y="673">Same cleaning and CO2e math</text>
+  <text class="s" x="336" y="690">as build_parquet.py</text>
+
+  <!-- recent arrows -->
+  <path d="M230,318 V612 H314" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
+  <text class="lb" x="238" y="604" fill="#1a7f37">newest hours</text>
+  <path d="M580,622 H628 V286 H634" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
+  <text class="lb" x="585" y="614" fill="#1a7f37">boto3</text>
+  <path d="M910,286 H964" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
+  <text class="lb" x="914" y="278" fill="#1a7f37">fetch</text>
+
+  <!-- ===== tooling ===== -->
+  <line x1="40" y1="734" x2="1200" y2="734" stroke="#eaeef2"/>
+  <rect x="40" y="750" width="230" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="t" x="56" y="776">emission_factors.csv</text>
+  <text class="s" x="56" y="798">IPCC AR5 lifecycle medians</text>
+  <rect x="320" y="750" width="260" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="t" x="336" y="776">pipeline/refresh.sh</text>
+  <text class="s" x="336" y="798">Pull, check, build, upload, recent</text>
+  <rect x="640" y="750" width="270" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="t" x="656" y="776">GitHub: rlukkoor/grid-mix-live</text>
+  <text class="s" x="656" y="798">Code and docs, no data</text>
+  <rect x="970" y="750" width="230" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text class="t" x="986" y="776">Credits</text>
+  <text class="s" x="986" y="798">U.S. EIA (public domain) · IPCC</text>
+</svg>
