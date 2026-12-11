@@ -42,10 +42,10 @@
   <text class="s" x="56" y="290">14 regions, hourly UTC since 2019</text>
   <text class="s" x="56" y="314">About a day behind (flows: two)</text>
   <rect class="box" x="40" y="356" width="230" height="120" rx="10"/>
-  <text class="t" x="56" y="382">HIFLD Control Areas</text>
-  <text class="s" x="56" y="402">NASA mirror of HIFLD Open</text>
-  <text class="s" x="56" y="426">Approximate balancing authority</text>
-  <text class="s" x="56" y="443">shapes, public domain</text>
+  <text class="t" x="56" y="382">PUDL: EIA-861 territories</text>
+  <text class="s" x="56" y="402">Catalyst Cooperative, CC-BY 4.0</text>
+  <text class="s" x="56" y="426">The counties each balancing</text>
+  <text class="s" x="56" y="443">authority serves, by EIA code</text>
   <text class="m" x="56" y="465">boundaries.py</text>
 
   <rect class="box" x="320" y="104" width="260" height="96" rx="10"/>
@@ -156,5 +156,5 @@
   <text class="s" x="656" y="798">Code and docs, no data</text>
   <rect x="970" y="750" width="230" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
   <text class="t" x="986" y="776">Credits</text>
-  <text class="s" x="986" y="798">EIA, HIFLD (public domain) · IPCC</text>
+  <text class="s" x="986" y="798">EIA · PUDL · IPCC · US Census</text>
 </svg>

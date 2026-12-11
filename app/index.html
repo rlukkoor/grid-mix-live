@@ -352,7 +352,7 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
   <footer>
     Data: U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), public domain.
     Emission factors: IPCC AR5 WG III, Annex III (median lifecycle values).
-    Map shapes: HIFLD Control Areas (US DHS, Oak Ridge National Laboratory), public domain; state outlines from us-atlas.
+    Map shapes: EIA Form 861 service territories via PUDL (Catalyst Cooperative, CC-BY 4.0), with US Census outlines from us-atlas.
     <a href="https://github.com/rlukkoor/grid-mix-live">Code and pipeline on GitHub</a>.
   </footer>
 </div>
@@ -366,7 +366,7 @@ const DUCKDB_LOCAL = params.get('vendor') || params.get('duckdb');   // developm
 const LIBS = {
   d3geo: 'https://cdn.jsdelivr.net/npm/d3-geo@3.1.2/+esm',
   topo: 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm',
-  states: 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json',
+  counties: 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json',
 };
 // Neighbors outside the US that trade power with US grids, placed near their tie lines
 const FOREIGN = {
@@ -1205,7 +1205,7 @@ async function renderQuality() {
   getJson('boundaries_report.json', true).then(r => {
     if (!r) { $('#q-bound').textContent = ''; return; }
     const un = r.unmatched_bas.filter(u => u.active);
-    $('#q-bound').textContent = `Map shapes come from HIFLD Control Areas (US DHS and Oak Ridge National Laboratory), which are approximate: control areas overlap in places and leave gaps in others. ${r.matched.length} grids have a shape${un.length ? `; these reporting grids don't yet: ${un.map(u => u.code).join(', ')}` : ''}.`;
+    $('#q-bound').textContent = `Map shapes are the counties each grid's utilities serve, from EIA Form 861 as compiled by PUDL (Catalyst Cooperative), merged using US Census county outlines. They're approximate: a county served by utilities in two grids belongs to both. ${r.matched.length} grids have a shape${un.length ? `; these reporting grids have no service area in EIA-861, mostly because they only own power plants: ${un.map(u => u.code).join(', ')}` : ''}.`;
   });
   if (quality) {
     $('#q-note').textContent = `From the last full build, ${fmtDay(Date.parse(quality.generated_at))}`;
@@ -1277,12 +1277,26 @@ async function mapLibs() {
   const [geo, topo, us, bounds, report] = await Promise.all([
     import(base ? base + 'd3-geo.bundle.mjs' : LIBS.d3geo),
     import(base ? base + 'topojson-client.bundle.mjs' : LIBS.topo),
-    fetch(base ? base + 'states-10m.json' : LIBS.states).then(r => r.json()),
+    fetch(base ? base + 'counties-10m.json' : LIBS.counties).then(r => r.json()),
     getJson('boundaries.json', true),
     getJson('boundaries_report.json', true),
   ]);
   const skip = new Set(['02', '15', '60', '66', '69', '72', '78']);   // AK, HI and territories aren't in EIA-930
-  MAP = { geo, bounds, report, states: topo.feature(us, us.objects.states).features.filter(f => !skip.has(f.id)) };
+  // Each grid is the merged outline of the counties its utilities serve (EIA-861 via PUDL)
+  const geoms = us.objects.counties.geometries, byId = new Map(geoms.map(g => [g.id, g]));
+  const ct = geoms.filter(g => g.id.startsWith('09'));   // Connecticut's 2022 planning regions aren't in the Census outlines
+  const features = Object.entries(bounds?.counties || {}).map(([code, list]) => {
+    const gs = []; let ctNew = false;
+    for (const f of list) { const g = byId.get(f); if (g) gs.push(g); else if (f.startsWith('09')) ctNew = true; }
+    if (ctNew) gs.push(...ct);
+    if (!gs.length) return null;
+    const geom = topo.merge(us, [...new Set(gs)]);
+    let best = null, bestA = -1;
+    for (const poly of geom.coordinates) { const a = geo.geoArea({ type: 'Polygon', coordinates: poly }); if (a > bestA) { bestA = a; best = poly; } }
+    const [lon, lat] = geo.geoCentroid({ type: 'Polygon', coordinates: best });
+    return { type: 'Feature', geometry: geom, properties: { code, lon, lat, area: geo.geoArea(geom) } };
+  }).filter(Boolean).sort((a, b) => b.properties.area - a.properties.area);
+  MAP = { geo, report, bounds: { features }, states: topo.feature(us, us.objects.states).features.filter(f => !skip.has(f.id)) };
   return MAP;
 }
 
@@ -1400,7 +1414,7 @@ function drawMap() {
   if (usesFlows() && !nFlows) note = `EIA hasn't published flows for this hour yet; they arrive about two days later. ${D.lastFlow >= 0 ? `The latest hour with flows is ${fmtHour(D.hours[D.lastFlow], tzOf(S.ba))}.` : ''}`;
   else if (!nFlows && D.lastFlow >= 0) note = 'No flows yet for this hour (EIA publishes them about two days later), so no arrows.';
   const un = (M.report?.unmatched_bas || []).filter(u => u.active).length;
-  note += `${note ? ' ' : ''}Shapes are approximate (HIFLD control areas)${un ? `; ${un} reporting grids have no shape yet` : ''}. Gray areas have no data for this hour.`;
+  note += `${note ? ' ' : ''}Each grid is drawn as the counties its utilities serve, so shapes are approximate and some overlap${un ? `; ${un} reporting grids, mostly generation only, have no service area to draw` : ''}. Gray areas have no data for this hour.`;
   $('#map-note').textContent = note;
 }
 

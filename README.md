@@ -55,7 +55,7 @@ Canadian and Mexican grids report no generation to EIA, so their power is given 
 
 ### Map shapes
 
-Boundaries come from HIFLD Control Areas (US DHS and Oak Ridge National Laboratory, public domain), through the NASA Center for Climate Simulation's mirror of HIFLD Open. They're approximate: control areas overlap in places and leave gaps in others. HIFLD names each area but doesn't use EIA codes, so `boundaries.py` matches names automatically and writes every match with its score to `boundaries_report.json`. Any match can be pinned or blocked in [`ba_boundaries.csv`](pipeline/ba_boundaries.csv).
+Each balancing authority is drawn as the counties its utilities serve. EIA Form 861 lists every utility's service territory by county and the BA it belongs to; [PUDL](https://catalyst.coop/pudl/) (Catalyst Cooperative) rolls that up into counties per BA, keyed by the same codes EIA-930 uses. `boundaries.py` publishes each BA's county list, and the page merges those counties into one outline using US Census county shapes (us-atlas). The shapes are approximate, since a county served by utilities in two BAs belongs to both, and BAs that only own power plants have no service territory to draw. Any code can be pinned to a PUDL BA ID, or blocked, in [`ba_boundaries.csv`](pipeline/ba_boundaries.csv).
 
 ## Repo layout
 
@@ -68,8 +68,8 @@ pipeline/build_parquet.py      data/raw -> data/publish (yearly Parquet + JSON)
 pipeline/upload.py             data/publish -> R2, changed files only
 pipeline/recent.py             newest hours -> recent.json on R2
 pipeline/flows.py              pair flows and consumption based intensity
-pipeline/boundaries.py         HIFLD shapes matched to EIA codes -> boundaries.json
-pipeline/ba_boundaries.csv     manual shape matches, when the automatic ones miss
+pipeline/boundaries.py         counties each BA serves (EIA-861 via PUDL) -> boundaries.json
+pipeline/ba_boundaries.csv     manual code to PUDL BA ID matches, if ever needed
 pipeline/sync_raw.py           keeps data/raw in step with raw/ on R2
 pipeline/refresh.sh            the weekly build, run by hand
 pipeline/emission_factors.csv  fuel codes, categories and CO2e factors
@@ -126,5 +126,5 @@ Adding `?data=<url>` to the page address points it at a different bucket without
 
 * U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), through the EIA Open Data API v2. EIA data is in the public domain.
 * Lifecycle emission factors: IPCC AR5 Working Group III, Annex III (Schlömer et al. 2014), median values.
-* Balancing authority shapes: HIFLD Control Areas (US Department of Homeland Security, Oak Ridge National Laboratory), via the NASA Center for Climate Simulation's HIFLD Open mirror. Public domain.
-* State outlines: us-atlas (US Census Bureau cartographic boundaries).
+* Balancing authority service territories: EIA Form 861, compiled by PUDL, the Public Utility Data Liberation project (Catalyst Cooperative), CC-BY 4.0.
+* County and state outlines: us-atlas (US Census Bureau cartographic boundaries).
