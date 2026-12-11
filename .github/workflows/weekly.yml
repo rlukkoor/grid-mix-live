@@ -1,13 +1,11 @@
 name: Weekly data build
 
+# Started Mondays at 11:37 UTC by the Cloudflare Worker in cron/ (GitHub's own schedule never fired)
 on:
-  schedule:
-    - cron: "37 11 * * 1"   # Mondays, 3:37 AM Pacific
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write            # to keep both schedules switched on
 
 concurrency:
   group: gridmix-data       # shared with the hourly job, so they take turns
@@ -52,10 +50,3 @@ jobs:
       - name: Refresh recent hours
         run: python pipeline/recent.py
 
-      - name: Keep the schedules switched on
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/recent.yml/enable"
-          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/weekly.yml/enable"

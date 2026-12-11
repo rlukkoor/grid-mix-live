@@ -1,8 +1,7 @@
 name: Refresh recent hours
 
+# Started every hour at :17 by the Cloudflare Worker in cron/ (GitHub's own schedule never fired)
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:

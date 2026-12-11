@@ -1,0 +1,15 @@
+name = "grid-mix-live-cron"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Cloudflare cron times are UTC.
+#   17 * * * *    every hour at :17       -> recent.yml (newest hours)
+#   37 11 * * 1   Mondays 11:37 UTC        -> weekly.yml (full rebuild; 3:37 AM Pacific in winter)
+[triggers]
+crons = ["17 * * * *", "37 11 * * 1"]
+
+[vars]
+WEEKLY_CRON = "37 11 * * 1"
+
+[observability]
+enabled = true

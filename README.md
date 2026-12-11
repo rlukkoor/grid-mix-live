@@ -27,7 +27,7 @@ Two pipelines feed one bucket, and the browser does the rest:
 2. **Recent hours.** A GitHub Action runs `recent.py` every hour. It fetches everything newer than the last build, applies the same cleaning, carbon math and flow tracing, and publishes a small gzipped `recent.json`.
 3. **In the browser.** DuckDB WASM reads the yearly Parquet files straight from R2 with HTTP range requests. Every file is sorted by balancing authority and then hour, in small row groups, so looking at one grid downloads only that grid's rows. `recent.json` fills in the newest hours and wins wherever the two overlap.
 
-There is no server. The site is one static `index.html`, the data is files on R2, and both pipelines run on GitHub Actions, so nothing needs to be run by hand. The weekly job also re-enables both schedules, so GitHub doesn't pause them when the repo goes quiet.
+There is no server. The site is one static `index.html`, the data is files on R2, and both pipelines run on GitHub Actions, so nothing needs to be run by hand. A small Cloudflare Worker (`cron/`) starts them on time, hourly and on Mondays, because GitHub's built in schedules never fired for this repo. The page shows when the data was last checked and warns if the hourly job falls behind.
 
 ## Data quality
 
@@ -76,6 +76,7 @@ pipeline/emission_factors.csv  fuel codes, categories and CO2e factors
 pipeline/r2.py                 R2 helpers (S3 API)
 .github/workflows/recent.yml   hourly: recent.py
 .github/workflows/weekly.yml   Mondays: sync, fetch, check, build, upload
+cron/                          Cloudflare Worker that starts both workflows on schedule
 ```
 
 Data is never committed. It's rebuilt by the pipeline and lives in the `gridmix` R2 bucket.
