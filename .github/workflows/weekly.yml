@@ -1,0 +1,56 @@
+name: Weekly data build
+
+on:
+  schedule:
+    - cron: "37 11 * * 1"   # Mondays, 3:37 AM Pacific
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write            # to keep both schedules switched on
+
+concurrency:
+  group: gridmix-data       # shared with the hourly job, so they take turns
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: gridmix
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Download the raw months
+        run: python pipeline/sync_raw.py pull
+      - name: Fetch new and revised months from EIA
+        run: python pipeline/backfill.py
+      - name: Save the raw months back
+        run: python pipeline/sync_raw.py push
+      - name: Check the data (stops here if anything fails)
+        run: python pipeline/checks.py --strict
+      - name: Build
+        run: python pipeline/build_parquet.py
+      - name: Upload
+        run: python pipeline/upload.py
+      - name: Refresh recent hours
+        run: python pipeline/recent.py
+
+      - name: Keep the schedules switched on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/recent.yml/enable"
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/weekly.yml/enable"

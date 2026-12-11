@@ -1,6 +1,7 @@
 # Grid Mix Live
 
-[![Refresh recent hours](https://github.com/rlukkoor/grid-mix-live/actions/workflows/recent.yml/badge.svg)](https://github.com/rlukkoor/grid-mix-live/actions/workflows/recent.yml)
+[![Recent hours](https://github.com/rlukkoor/grid-mix-live/actions/workflows/recent.yml/badge.svg)](https://github.com/rlukkoor/grid-mix-live/actions/workflows/recent.yml)
+[![Weekly build](https://github.com/rlukkoor/grid-mix-live/actions/workflows/weekly.yml/badge.svg)](https://github.com/rlukkoor/grid-mix-live/actions/workflows/weekly.yml)
 
 Where America's electricity comes from, hour by hour. Every balancing authority on the US grid, what it burned or harnessed each hour since 2019, and how much carbon that put in the air, from the U.S. Energy Information Administration's hourly grid data.
 
@@ -20,11 +21,11 @@ Where America's electricity comes from, hour by hour. Every balancing authority 
 
 Two pipelines feed one bucket, and the browser does the rest:
 
-1. **History.** `backfill.py` pulls every month from the EIA API into raw Parquet. `checks.py` tests it, and `build_parquet.py` cleans it, precomputes each hour's carbon intensity and fuel shares, and writes one file per year. `upload.py` sends only the files that changed to R2, with `manifest.json` last so the site never sees a half finished upload.
+1. **History.** Every Monday a GitHub Action (`weekly.yml`) downloads the raw monthly files from R2, and `backfill.py` refetches the last two months from the EIA API (EIA revises recent data) and adds any new month. `checks.py` tests it, and `build_parquet.py` cleans it, precomputes each hour's carbon intensity and fuel shares, and writes one file per year. `upload.py` sends only the files that changed to R2, with `manifest.json` last so the site never sees a half finished upload.
 2. **Recent hours.** A GitHub Action runs `recent.py` every hour. It fetches everything newer than the last build, applies the same cleaning and carbon math, and publishes a small gzipped `recent.json`.
 3. **In the browser.** DuckDB WASM reads the yearly Parquet files straight from R2 with HTTP range requests. Every file is sorted by balancing authority and then hour, in small row groups, so looking at one grid downloads only that grid's rows. `recent.json` fills in the newest hours and wins wherever the two overlap.
 
-There is no server. The site is one static `index.html`, the data is files on R2, and the only thing that runs on a schedule is the hourly Action.
+There is no server. The site is one static `index.html`, the data is files on R2, and both pipelines run on GitHub Actions, so nothing needs to be run by hand. The weekly job also re-enables both schedules, so GitHub doesn't pause them when the repo goes quiet.
 
 ## Data quality
 
@@ -54,10 +55,12 @@ pipeline/checks.py             data quality report -> data/quality/report.json
 pipeline/build_parquet.py      data/raw -> data/publish (yearly Parquet + JSON)
 pipeline/upload.py             data/publish -> R2, changed files only
 pipeline/recent.py             newest hours -> recent.json on R2
-pipeline/refresh.sh            all of the above, in order
+pipeline/sync_raw.py           keeps data/raw in step with raw/ on R2
+pipeline/refresh.sh            the weekly build, run by hand
 pipeline/emission_factors.csv  fuel codes, categories and CO2e factors
 pipeline/r2.py                 R2 helpers (S3 API)
-.github/workflows/recent.yml   hourly run of recent.py
+.github/workflows/recent.yml   hourly: recent.py
+.github/workflows/weekly.yml   Mondays: sync, fetch, check, build, upload
 ```
 
 Data is never committed. It's rebuilt by the pipeline and lives in the `gridmix` R2 bucket.
@@ -82,10 +85,11 @@ python backfill.py --start 2024-06 --end 2024-06 --respondent CISO   # quick tes
 python checks.py --raw data/sample
 
 python backfill.py         # full history, a few hours, resumable
+python sync_raw.py push    # copy the raw months to R2 for the weekly Action
 ./refresh.sh               # check, build, upload, recent
 ```
 
-For the hourly refresh, add the same four values as repository secrets (`gh secret set -f pipeline/.env`).
+For the scheduled builds, add the same four values as repository secrets (`gh secret set -f pipeline/.env`).
 
 To preview the site, set `DATA_URL` near the top of `app/index.html` to the bucket's public URL, then:
 
@@ -97,7 +101,7 @@ Adding `?data=<url>` to the page address points it at a different bucket without
 
 ## Roadmap
 
-1. **Pipeline** (done): backfill, checks, yearly Parquet, R2, hourly refresh
+1. **Pipeline** (done): backfill, checks, yearly Parquet, R2, hourly and weekly refresh
 2. **Front end** (done): overview, fuel mix, carbon intensity with a year heatmap, compare, data quality page
 3. **Compare**: BAs and regions side by side, daily and seasonal patterns, year over year
 4. **Map**: balancing authority boundaries colored by intensity or fuel mix

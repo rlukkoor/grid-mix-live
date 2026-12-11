@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: recent
+  group: gridmix-data      # shared with the weekly build, so they take turns
   cancel-in-progress: false
 
 jobs:

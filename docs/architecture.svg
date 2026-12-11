@@ -18,7 +18,7 @@
 
   <!-- column headers -->
   <text class="h" x="40" y="42">SOURCE</text>
-  <text class="h" x="320" y="42">BUILD (YOUR MAC)</text>
+  <text class="h" x="320" y="42">BUILD (GITHUB ACTIONS)</text>
   <text class="h" x="640" y="42">CLOUDFLARE</text>
   <text class="h" x="970" y="42">IN THE BROWSER</text>
   <line x1="40" y1="52" x2="1200" y2="52" stroke="#eaeef2"/>
@@ -71,8 +71,9 @@
   <text class="m" x="656" y="246">factors.json</text>
   <text class="m" x="656" y="264">quality.json</text>
   <text class="m" x="656" y="290">recent.json          gzipped</text>
-  <text class="s" x="656" y="320">Public r2.dev URL, CORS exposes</text>
-  <text class="s" x="656" y="337">Content-Range. About 240 MB</text>
+  <text class="m" x="656" y="308">raw/                 monthly pulls</text>
+  <text class="s" x="656" y="334">Public r2.dev URL, CORS exposes</text>
+  <text class="s" x="656" y="351">Content-Range</text>
 
   <rect class="box" x="640" y="388" width="270" height="88" rx="10" stroke="#f38020" stroke-width="1.6"/>
   <text class="t" x="656" y="414">Pages: grid-mix-live</text>
@@ -140,8 +141,8 @@
   <text class="t" x="56" y="776">emission_factors.csv</text>
   <text class="s" x="56" y="798">IPCC AR5 lifecycle medians</text>
   <rect x="320" y="750" width="260" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
-  <text class="t" x="336" y="776">pipeline/refresh.sh</text>
-  <text class="s" x="336" y="798">Pull, check, build, upload, recent</text>
+  <text class="t" x="336" y="776">weekly.yml, Mondays</text>
+  <text class="s" x="336" y="798">Runs the history lane end to end</text>
   <rect x="640" y="750" width="270" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
   <text class="t" x="656" y="776">GitHub: rlukkoor/grid-mix-live</text>
   <text class="s" x="656" y="798">Code and docs, no data</text>
