@@ -5,3 +5,4 @@ worker/.dev.vars
 worker/node_modules/
 .DS_Store
 __pycache__/
+.wrangler/
