@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid Mix Live</title>
+<meta name="description" content="Where US electricity comes from, hour by hour: generation by fuel and carbon intensity for every balancing authority, from EIA-930 data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231757ac'/%3E%3Cpath d='M18 4 8 18h7l-2 10 10-14h-7z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f8fa; --surface: #ffffff; --raise: #f6f8fa;
+  --text: #1f2328; --text-2: #57606a; --text-3: #8c959f;
+  --border: #d0d7de; --grid: #eaeef2; --accent: #1757ac; --accent-bg: #e8f0fb;
+  --coal: #9c5a1c; --nuclear: #6a4ce2; --gas: #f47230; --hydro: #257de0;
+  --wind: #00b894; --solar: #f2a600; --other: #ee7fac; --storage: #57606a;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
+  --line: #257de0; --demand: #1f2328;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --seq: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111111; --surface: #191919; --raise: #222222;
+    --text: #efefef; --text-2: #9c9c9c; --text-3: #6e6e6e;
+    --border: #333333; --grid: #2a2a2a; --accent: #6aabf1; --accent-bg: #1b2a3f;
+    --coal: #b0692a; --nuclear: #9887ef; --gas: #e76624; --hydro: #338ced;
+    --wind: #00a888; --solar: #d28e05; --other: #e24d8b; --storage: #9c9c9c;
+    --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
+    --line: #338ced; --demand: #efefef;
+    --seq: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 16px; padding: 22px 0 14px; }
+.brand h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.brand p { margin: 2px 0 0; color: var(--text-2); }
+.controls { display: flex; gap: 12px; flex-wrap: wrap; }
+.controls label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); font-weight: 600; }
+select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 34px; }
+#ba { width: min(360px, calc(100vw - 40px)); }
+
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+nav.tabs button { background: none; border: 0; padding: 10px 14px; cursor: pointer; color: var(--text-2);
+  font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+nav.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+nav.tabs button:hover { color: var(--text); }
+.fresh { color: var(--text-2); font-size: 12.5px; margin: 10px 0 16px; }
+.fresh b { color: var(--text); font-weight: 600; }
+
+section.view { display: none; }
+section.view.on { display: block; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+.card-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.card h2 { font-size: 15px; margin: 0; font-weight: 650; }
+.card .note { color: var(--text-2); font-size: 12.5px; margin: 2px 0 0; }
+.card-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { background: var(--surface); border: 0; padding: 5px 11px; cursor: pointer; color: var(--text-2); font-weight: 600; font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); }
+.btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+.btn:hover { color: var(--text); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .label { color: var(--text-2); font-size: 12.5px; }
+.tile .value { font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; line-height: 1.15; }
+.tile .value small { font-size: 13px; font-weight: 500; color: var(--text-2); letter-spacing: 0; margin-left: 4px; }
+.tile .sub { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+
+.chart { position: relative; width: 100%; }
+.chart canvas { display: block; width: 100%; touch-action: pan-y; }
+.chart .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--text-2); font-size: 13px; text-align: center; padding: 20px; pointer-events: none; }
+.tip { position: absolute; pointer-events: none; z-index: 5; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.12); min-width: 160px; display: none; }
+.tip .tt { font-weight: 650; margin-bottom: 4px; }
+.tip .row { display: flex; justify-content: space-between; gap: 14px; white-space: nowrap; }
+.tip .row span:last-child { font-variant-numeric: tabular-nums; }
+.tip .row.sum { border-top: 1px solid var(--grid); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+.tip .row.muted { color: var(--text-2); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-2); margin-top: 8px; }
+.legend .k { display: inline-flex; align-items: center; }
+.legend .ln { display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: 3px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--text-2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.sort { cursor: pointer; user-select: none; }
+th.sort:hover { color: var(--text); }
+tbody tr.pick { cursor: pointer; }
+tbody tr.pick:hover { background: var(--raise); }
+tbody tr.sel { background: var(--accent-bg); }
+.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-2); }
+.mix { display: flex; height: 10px; width: 160px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--surface); }
+.mix i { display: block; height: 100%; }
+.tablewrap { max-height: 520px; overflow: auto; }
+.datatable { margin-top: 10px; max-height: 320px; overflow: auto; display: none; }
+.datatable.on { display: block; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 6px 3px 10px; background: var(--surface); font-size: 12.5px; }
+.chip button { border: 0; background: none; cursor: pointer; color: var(--text-2); padding: 0 4px; font-size: 14px; line-height: 1; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; }
+.status i { font-style: normal; display: inline-flex; width: 18px; height: 18px; border-radius: 50%; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 700; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.qcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+.qcard h3 { margin: 6px 0 4px; font-size: 14px; }
+.qcard p { margin: 0; color: var(--text-2); font-size: 12.5px; }
+.qcard details { margin-top: 8px; font-size: 12.5px; }
+.qcard summary { cursor: pointer; color: var(--accent); }
+.prose { color: var(--text-2); font-size: 13px; max-width: 820px; }
+.prose p { margin: 0 0 8px; }
+.heat-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); margin-top: 8px; }
+.heat-legend .bar { width: 180px; height: 10px; border-radius: 3px; }
+footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
+.err { color: var(--critical); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Grid Mix Live</h1>
+      <p>Where US electricity comes from, hour by hour</p>
+    </div>
+    <div class="controls">
+      <label>Grid
+        <select id="ba" aria-label="Balancing authority or region"></select>
+      </label>
+      <label>Times shown in
+        <select id="tz">
+          <option value="local">Grid's local time</option>
+          <option value="UTC">UTC</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-view="overview">Overview</button>
+    <button role="tab" data-view="mix">Fuel mix</button>
+    <button role="tab" data-view="carbon">Carbon</button>
+    <button role="tab" data-view="compare">Compare</button>
+    <button role="tab" data-view="quality">Data quality</button>
+  </nav>
+  <p class="fresh" id="fresh">Loading…</p>
+
+  <!-- ============ Overview ============ -->
+  <section class="view" id="v-overview">
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Last 7 days</h2><p class="note">Average generation each hour, by fuel, with demand</p></div>
+        <div class="card-tools"><button class="btn" data-table="ov">Table</button><button class="btn" data-csv="ov">CSV</button></div>
+      </div>
+      <div class="chart" id="ov-chart"></div>
+      <div class="legend" id="ov-legend"></div>
+      <div class="datatable" id="ov-table"></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Every grid, latest hour</h2><p class="note" id="grid-note">Click a row to open that grid</p></div>
+        <div class="card-tools">
+          <div class="seg" id="grid-kind"><button data-k="ba" aria-pressed="true">Balancing authorities</button><button data-k="region">Regions</button></div>
+        </div>
+      </div>
+      <div class="tablewrap"><table id="grid-table"></table></div>
+    </div>
+  </section>
+
+  <!-- ============ Fuel mix ============ -->
+  <section class="view" id="v-mix">
+    <div class="toolbar">
+      <div class="seg range" aria-label="Time range"></div>
+      <div class="seg" id="mix-mode"><button data-m="mw" aria-pressed="true">Power</button><button data-m="share">Share</button></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2 id="mix-title">Generation by fuel</h2><p class="note" id="mix-note"></p></div>
+        <div class="card-tools"><button class="btn" data-table="mix">Table</button><button class="btn" data-csv="mix">CSV</button></div>
+      </div>
+      <div class="chart" id="mix-chart"></div>
+      <div class="legend" id="mix-legend"></div>
+      <div class="datatable" id="mix-table"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Totals for the period</h2><p class="note">Energy generated and each fuel's share. Storage moves energy around without making it, so it isn't counted in the shares.</p></div></div>
+      <table id="mix-totals"></table>
+    </div>
+  </section>
+
+  <!-- ============ Carbon ============ -->
+  <section class="view" id="v-carbon">
+    <div class="toolbar"><div class="seg range" aria-label="Time range"></div></div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Carbon intensity</h2><p class="note">Grams of CO2e per kWh generated, from lifecycle emission factors</p></div>
+        <div class="card-tools"><button class="btn" data-table="ci">Table</button><button class="btn" data-csv="ci">CSV</button></div>
+      </div>
+      <div class="chart" id="ci-chart"></div>
+      <div class="datatable" id="ci-table"></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Every hour of the year</h2><p class="note" id="heat-note">Each column is a day, each row an hour of the day</p></div>
+        <div class="card-tools"><select id="heat-year" aria-label="Year"></select></div>
+      </div>
+      <div class="chart" id="heat-chart"></div>
+      <div class="heat-legend" id="heat-legend"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Year by year</h2><p class="note">Average carbon intensity for each calendar year (UTC). The current year is partial.</p></div></div>
+      <div class="chart" id="year-chart"></div>
+    </div>
+  </section>
+
+  <!-- ============ Compare ============ -->
+  <section class="view" id="v-compare">
+    <div class="toolbar">
+      <div class="chips" id="cmp-chips"></div>
+      <select id="cmp-add" aria-label="Add a grid to compare"></select>
+      <label class="sr" for="cmp-metric">Measure</label>
+      <select id="cmp-metric">
+        <option value="intensity">Carbon intensity</option>
+        <option value="clean">Low carbon share</option>
+        <option value="renewable">Renewable share</option>
+        <option value="fossil">Fossil share</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><div><h2>Year by year</h2><p class="note" id="cmp-year-note"></p></div>
+          <div class="card-tools"><button class="btn" data-table="cy">Table</button></div></div>
+        <div class="chart" id="cmp-year"></div>
+        <div class="legend" id="cmp-legend"></div>
+        <div class="datatable" id="cy-table"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><h2>Average day</h2><p class="note" id="cmp-day-note"></p></div>
+          <div class="card-tools"><select id="cmp-year-sel" aria-label="Year"></select><button class="btn" data-table="cd">Table</button></div></div>
+        <div class="chart" id="cmp-day"></div>
+        <div class="legend" id="cmp-legend2"></div>
+        <div class="datatable" id="cd-table"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Data quality ============ -->
+  <section class="view" id="v-quality">
+    <div class="card">
+      <div class="card-h"><div><h2 id="q-ba-title">This grid</h2><p class="note">Across every hour on record</p></div></div>
+      <div class="tiles" id="q-tiles" style="margin-bottom:0"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>Every check, every grid</h2><p class="note" id="q-note"></p></div></div>
+      <div class="prose">
+        <p>EIA-930 is reported by each grid operator itself, and it has quirks. Nothing here is quietly fixed: raw values are kept, problem hours are flagged, and missing hours stay as gaps in the charts.</p>
+      </div>
+      <div class="qgrid" id="q-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><div><h2>How carbon intensity is worked out</h2></div></div>
+      <div class="prose">
+        <p>Each hour's generation by fuel is multiplied by a lifecycle emission factor (the IPCC AR5 median for that technology), added up, and divided by the hour's total generation. Negative generation, usually solar plants drawing a little power at night, counts as zero. Storage is left out because it shifts energy in time without making any.</p>
+        <p>This is the intensity of what each grid generates, not of what its customers consume: imports and exports aren't traced yet.</p>
+      </div>
+      <table id="q-factors"></table>
+    </div>
+  </section>
+
+  <footer>
+    Data: U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), public domain.
+    Emission factors: IPCC AR5 WG III, Annex III (median lifecycle values).
+    <a href="https://github.com/rlukkoor/grid-mix-live">Code and pipeline on GitHub</a>.
+  </footer>
+</div>
+
+<script type="module">
+// ---------------------------------------------------------------- config
+const params = new URLSearchParams(location.search);
+const DATA_URL = (params.get('data') || 'https://pub-REPLACE_ME.r2.dev').replace(/\/$/, '');
+const DUCKDB_VERSION = '1.29.0';
+const DUCKDB_LOCAL = params.get('duckdb');   // development only: folder holding a bundled copy
+
+const CATS = [   // stacking order, bottom to top
+  { key: 'coal', name: 'Coal', codes: ['COL'] },
+  { key: 'nuclear', name: 'Nuclear', codes: ['NUC'] },
+  { key: 'gas', name: 'Natural gas', codes: ['NG'] },
+  { key: 'hydro', name: 'Hydro', codes: ['WAT'] },
+  { key: 'wind', name: 'Wind', codes: ['WND', 'WNB'] },
+  { key: 'solar', name: 'Solar', codes: ['SUN', 'SNB'] },
+  { key: 'other', name: 'Other', codes: [] },
+];
+const CAT_BY_KEY = Object.fromEntries(CATS.map(c => [c.key, c]));
+const LOW_CARBON = new Set(['nuclear', 'hydro', 'wind', 'solar']);
+const RANGES = [['7d', '7D', 7], ['30d', '30D', 30], ['90d', '90D', 90], ['1y', '1Y', 365], ['all', 'All', null]];
+
+// Best known time zone for each balancing authority and region; anything else shows in UTC.
+const TZ = (() => {
+  const z = {
+    'America/Los_Angeles': 'AVA AVRN BANC BPAT CHPD CISO DOPD GCPD GRID IID LDWP NEVP PACW PGE PSEI SCL TIDC TPWR CAL NW',
+    'America/Denver': 'EPE GWA IPCO NWMT PACE PNM PSCO WACM WAUW WWA',
+    'America/Phoenix': 'AZPS DEAA GRIF HGMA SRP TEPC WALC SW',
+    'America/Chicago': 'AECI EEI ERCO MISO SPA SWPP TVA CENT MIDW TEN TEX US48',
+    'America/New_York': 'CPLE CPLW DUK FMPP FPC FPL GVL HST ISNE JEA LGEE NSB NYIS PJM SC SCEG SEC SEPA SOCO TAL TEC YAD CAR FLA MIDA NE NY SE',
+  };
+  const m = {};
+  for (const [tz, codes] of Object.entries(z)) for (const c of codes.split(' ')) m[c] = tz;
+  return m;
+})();
+
+// ---------------------------------------------------------------- state
+const S = {
+  ba: 'US48', view: 'overview', range: '30d', mode: 'mw', tz: 'local',
+  cmp: ['CISO', 'ERCO', 'PJM', 'MISO'], metric: 'intensity', heatYear: null, cmpYear: null, gridKind: 'ba',
+};
+let manifest, respondents, factors, quality, recent = null;
+let RESP = {}, STORAGE = new Set(), CODE_CAT = {}, latestMs = 0, recentStartMs = Infinity;
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const safeCode = (c) => String(c).replace(/[^A-Za-z0-9_-]/g, '');
+
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('ba')) S.ba = safeCode(h.get('ba'));
+  if (h.get('view')) S.view = h.get('view');
+  if (h.get('range')) S.range = h.get('range');
+  if (h.get('mode')) S.mode = h.get('mode');
+  if (h.get('tz')) S.tz = h.get('tz') === 'UTC' ? 'UTC' : 'local';
+  if (h.get('cmp')) S.cmp = h.get('cmp').split(',').map(safeCode).filter(Boolean).slice(0, 4);
+  if (h.get('metric')) S.metric = h.get('metric');
+  if (h.get('year')) S.heatYear = +h.get('year');
+}
+function writeHash() {
+  const h = new URLSearchParams({ ba: S.ba, view: S.view });
+  if (['mix', 'carbon'].includes(S.view)) h.set('range', S.range);
+  if (S.view === 'mix' && S.mode !== 'mw') h.set('mode', S.mode);
+  if (S.view === 'compare') { h.set('cmp', S.cmp.join(',')); h.set('metric', S.metric); }
+  if (S.view === 'carbon' && S.heatYear) h.set('year', S.heatYear);
+  if (S.tz === 'UTC') h.set('tz', 'UTC');
+  history.replaceState(null, '', '#' + h.toString());
+}
+
+// ---------------------------------------------------------------- time helpers
+const tzOf = (code) => S.tz === 'UTC' ? 'UTC' : (TZ[code] || 'UTC');
+const fmtCache = new Map();
+function dtf(tz, opts) {
+  const k = tz + JSON.stringify(opts);
+  if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }));
+  return fmtCache.get(k);
+}
+const partsCache = new Map();
+function parts(t, tz) {           // {y, m, d, h, day} in the given zone
+  const k = tz + t;
+  let p = partsCache.get(k);
+  if (p) return p;
+  if (partsCache.size > 300000) partsCache.clear();
+  const o = {};
+  for (const x of dtf(tz, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(t)) o[x.type] = +x.value;
+  p = { y: o.year, m: o.month, d: o.day, h: o.hour % 24 };
+  p.day = Date.UTC(p.y, p.m - 1, p.d) / 864e5;
+  partsCache.set(k, p);
+  return p;
+}
+const tzAbbr = (t, tz) => tz === 'UTC' ? 'UTC' : (dtf(tz, { timeZoneName: 'short' }).formatToParts(t).find(x => x.type === 'timeZoneName')?.value || '');
+const fmtHour = (t, tz) => dtf(tz, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' }).format(t) + ' ' + tzAbbr(t, tz);
+const fmtDay = (t) => dtf('UTC', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(t);
+const fmtWeek = (t) => 'Week of ' + dtf('UTC', { month: 'short', day: 'numeric', year: 'numeric' }).format(t);
+
+// ---------------------------------------------------------------- number helpers
+const nf = (d) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+const N0 = nf(0), N1 = nf(1), N2 = nf(2);
+function power(mw) {   // MW in, nicely scaled string out
+  if (mw == null || !isFinite(mw)) return '–';
+  const a = Math.abs(mw);
+  if (a >= 10000) return N1.format(mw / 1000) + ' GW';
+  if (a >= 1000) return N2.format(mw / 1000) + ' GW';
+  return N0.format(mw) + ' MW';
+}
+function energy(mwh) {
+  const a = Math.abs(mwh);
+  if (a >= 1e6) return N2.format(mwh / 1e6) + ' TWh';
+  if (a >= 1e3) return N1.format(mwh / 1e3) + ' GWh';
+  return N0.format(mwh) + ' MWh';
+}
+const pct = (v, d = 0) => v == null || !isFinite(v) ? '–' : nf(d).format(v * 100) + '%';
+function niceTicks(lo, hi, n = 5) {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const span = hi - lo, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => span / s <= n) || 10 * mag;
+  const t = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) t.push(+v.toFixed(10));
+  return { ticks: t, step };
+}
+
+// ---------------------------------------------------------------- charts
+function seqColor(f) {   // 0..1 along the sequential ramp
+  const ramp = css('--seq').split(',').map(s => s.trim());
+  const i = Math.max(0, Math.min(ramp.length - 1, Math.round(f * (ramp.length - 1))));
+  return ramp[i];
+}
+
+class Chart {
+  constructor(el, { height = 300, pad } = {}) {
+    this.el = el; this.h = height;
+    this.pad = { l: 56, r: 14, t: 12, b: 28, ...(pad || {}) };
+    el.innerHTML = '<canvas></canvas><div class="tip"></div><div class="msg"></div>';
+    this.cv = $('canvas', el); this.tip = $('.tip', el); this.msgEl = $('.msg', el);
+    this.cv.style.height = height + 'px';
+    new ResizeObserver(() => this.draw()).observe(el);
+    this.cv.addEventListener('pointermove', e => this.hover(e));
+    this.cv.addEventListener('pointerleave', () => this.hover(null));
+    this.data = null; this.hi = null;
+  }
+  message(text) { this.msgEl.textContent = text || ''; this.msgEl.style.display = text ? 'flex' : 'none'; }
+  set(data) { this.data = data; this.hi = null; this.message(''); this.draw(); }
+  clear(text) { this.data = null; this.draw(); this.message(text); }
+  size() {
+    const w = this.el.clientWidth, dpr = devicePixelRatio || 1;
+    this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(this.h * dpr);
+    const g = this.cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, w };
+  }
+  draw() {
+    const { g, w } = this.size();
+    this.w = w;
+    g.clearRect(0, 0, w, this.h);
+    if (this.data) this.render(g, w);
+    if (this.hi != null) this.overlay(g);
+  }
+  axisText(g) { g.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif'; g.fillStyle = css('--text-2'); }
+  showTip(html, x, y) {
+    this.tip.innerHTML = html; this.tip.style.display = 'block';
+    const tw = this.tip.offsetWidth, th = this.tip.offsetHeight;
+    let left = x + 14; if (left + tw > this.w - 4) left = x - tw - 14; if (left < 4) left = 4;
+    let top = y - th / 2; top = Math.max(0, Math.min(this.h - th, top));
+    this.tip.style.left = left + 'px'; this.tip.style.top = top + 'px';
+  }
+  hideTip() { this.tip.style.display = 'none'; }
+}
+
+// Time or numeric x, stacked areas and/or lines on one y scale.
+class XYChart extends Chart {
+  render(g, w) {
+    const d = this.data, P = this.pad, n = d.x.length;
+    const pw = w - P.l - P.r, ph = this.h - P.t - P.b;
+    this.pw = pw; this.ph = ph;
+    const areas = d.series.filter(s => s.type === 'area'), lines = d.series.filter(s => s.type !== 'area');
+    // stack
+    const valid = new Array(n).fill(false);
+    const cum = areas.map(() => new Float64Array(n));
+    for (let i = 0; i < n; i++) {
+      let acc = 0, any = false;
+      areas.forEach((s, k) => { const v = s.values[i]; if (v != null) any = true; acc += Math.max(0, v || 0); cum[k][i] = acc; });
+      valid[i] = any;
+    }
+    this.cum = cum; this.valid = valid;
+    let ymax = d.yMax ?? 0, ymin = d.yMin ?? 0;
+    if (d.yMax == null) {
+      for (let i = 0; i < n; i++) {
+        if (areas.length && valid[i]) ymax = Math.max(ymax, cum[cum.length - 1][i]);
+        for (const s of lines) if (s.values[i] != null) ymax = Math.max(ymax, s.values[i]);
+      }
+      if (d.yMin == null) for (const s of lines) for (const v of s.values) if (v != null) ymin = Math.min(ymin, v);
+    }
+    const { ticks } = niceTicks(ymin, ymax || 1, d.yTicks || 5);
+    const y0 = Math.min(ymin, ticks[0]), y1 = Math.max(ymax, ticks[ticks.length - 1]);
+    const xs = d.x, xlo = d.xMin ?? xs[0], xhi = d.xMax ?? xs[n - 1];
+    const X = (v) => P.l + (xhi === xlo ? pw / 2 : (v - xlo) / (xhi - xlo) * pw);
+    const Y = (v) => P.t + ph - (v - y0) / (y1 - y0) * ph;
+    this.X = X; this.Y = Y;
+    // grid + y axis
+    this.axisText(g); g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.strokeStyle = css('--grid'); g.lineWidth = 1;
+    for (const t of ticks) {
+      const y = Math.round(Y(t)) + .5;
+      g.beginPath(); g.moveTo(P.l, y); g.lineTo(P.l + pw, y); g.stroke();
+      g.fillText(d.yFmt ? d.yFmt(t) : t, P.l - 8, y);
+    }
+    if (d.yLabel) { g.save(); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(d.yLabel, 4, P.t - 1 < 10 ? 10 : P.t - 1); g.restore(); }
+    // x ticks
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (const t of (d.xTicks || [])) {
+      const x = X(t.x);
+      if (x < P.l - 1 || x > P.l + pw + 1) continue;
+      g.strokeStyle = css('--grid'); g.beginPath(); g.moveTo(Math.round(x) + .5, P.t + ph); g.lineTo(Math.round(x) + .5, P.t + ph + 4); g.stroke();
+      const lw = g.measureText(t.label).width;
+      g.fillText(t.label, Math.max(P.l + lw / 2, Math.min(P.l + pw - lw / 2, x)), P.t + ph + 7);
+    }
+    // stacked areas, drawn in runs of valid points
+    const surface = css('--surface');
+    areas.forEach((s, k) => {
+      g.fillStyle = css(s.color);
+      let i = 0;
+      while (i < n) {
+        while (i < n && !valid[i]) i++;
+        const a = i; while (i < n && valid[i]) i++;
+        const b = i - 1; if (b < a) continue;
+        g.beginPath();
+        if (a === b) { // lone point: thin bar
+          const x = X(xs[a]); g.rect(x - 1, Y(cum[k][a]), 2, Y(k ? cum[k - 1][a] : 0) - Y(cum[k][a])); g.fill(); continue;
+        }
+        g.moveTo(X(xs[a]), Y(cum[k][a]));
+        for (let j = a + 1; j <= b; j++) g.lineTo(X(xs[j]), Y(cum[k][j]));
+        for (let j = b; j >= a; j--) g.lineTo(X(xs[j]), Y(k ? cum[k - 1][j] : 0));
+        g.closePath(); g.fill();
+      }
+    });
+    // the surface gap between stacked layers
+    if (areas.length > 1) {
+      g.strokeStyle = surface; g.lineWidth = 1;
+      for (let k = 0; k < areas.length - 1; k++) {
+        g.beginPath(); let pen = false;
+        for (let i = 0; i < n; i++) {
+          if (!valid[i]) { pen = false; continue; }
+          const x = X(xs[i]), y = Y(cum[k][i]);
+          pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+        }
+        g.stroke();
+      }
+    }
+    // baseline
+    g.strokeStyle = css('--border'); g.lineWidth = 1;
+    const by = Math.round(Y(Math.max(y0, 0))) + .5; g.beginPath(); g.moveTo(P.l, by); g.lineTo(P.l + pw, by); g.stroke();
+    // lines
+    for (const s of lines) {
+      g.strokeStyle = css(s.color); g.lineWidth = s.width || 2; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.setLineDash(s.dash || []);
+      g.beginPath(); let pen = false;
+      for (let i = 0; i < n; i++) {
+        const v = s.values[i];
+        if (v == null) { pen = false; continue; }
+        const x = X(xs[i]), y = Y(v);
+        pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true;
+      }
+      g.stroke(); g.setLineDash([]);
+      if (d.dots) for (let i = 0; i < n; i++) {
+        const v = s.values[i]; if (v == null) continue;
+        g.beginPath(); g.arc(X(xs[i]), Y(v), 6, 0, 7); g.fillStyle = surface; g.fill();
+        g.beginPath(); g.arc(X(xs[i]), Y(v), 4, 0, 7); g.fillStyle = css(s.color); g.fill();
+      }
+    }
+  }
+  hover(e) {
+    if (!this.data || !e) { this.hi = null; this.hideTip(); if (this.data) this.draw(); return; }
+    const r = this.cv.getBoundingClientRect(), mx = e.clientX - r.left;
+    const xs = this.data.x; if (!xs.length) return;
+    let lo = 0, hi = xs.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.X(xs[m]) < mx) lo = m; else hi = m; }
+    const i = Math.abs(this.X(xs[lo]) - mx) < Math.abs(this.X(xs[hi]) - mx) ? lo : hi;
+    this.hi = i; this.draw();
+    const d = this.data;
+    const rows = [];
+    const areas = d.series.filter(s => s.type === 'area');
+    let total = 0, anyA = false;
+    for (const s of [...areas].reverse()) { const v = s.values[i]; if (v != null) { anyA = true; total += Math.max(0, v); } rows.push(`<div class="row"><span><i class="swatch" style="background:${css(s.color)}"></i>${esc(s.name)}</span><span>${v == null ? '–' : d.vFmt(v)}</span></div>`); }
+    if (areas.length > 1 && anyA && d.showTotal !== false) rows.push(`<div class="row sum"><span>Total</span><span>${d.vFmt(total)}</span></div>`);
+    for (const s of d.series.filter(s => s.type !== 'area')) { const v = s.values[i]; rows.push(`<div class="row"><span><i class="ln" style="display:inline-block;width:12px;height:2px;margin-right:6px;vertical-align:3px;background:${css(s.color)}"></i>${esc(s.name)}</span><span>${v == null ? '–' : (s.fmt || d.vFmt)(v)}</span></div>`); }
+    for (const [k, v] of (d.extra ? d.extra(i) : [])) rows.push(`<div class="row muted"><span>${esc(k)}</span><span>${esc(v)}</span></div>`);
+    this.showTip(`<div class="tt">${esc(d.xFmt(xs[i]))}</div>${rows.join('')}`, this.X(xs[i]), e.clientY - r.top);
+  }
+  overlay(g) {
+    const x = Math.round(this.X(this.data.x[this.hi])) + .5;
+    g.strokeStyle = css('--text-3'); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, this.pad.t); g.lineTo(x, this.pad.t + this.ph); g.stroke();
+  }
+}
+
+class BarChart extends Chart {
+  render(g, w) {
+    const d = this.data, P = this.pad, n = d.labels.length;
+    const pw = w - P.l - P.r, ph = this.h - P.t - P.b; this.pw = pw;
+    const vmax = Math.max(1, ...d.values.filter(v => v != null));
+    const { ticks } = niceTicks(0, vmax, 4); const top = ticks[ticks.length - 1];
+    const Y = v => P.t + ph - v / top * ph;
+    this.axisText(g); g.textAlign = 'right'; g.textBaseline = 'middle'; g.strokeStyle = css('--grid');
+    for (const t of ticks) { const y = Math.round(Y(t)) + .5; g.beginPath(); g.moveTo(P.l, y); g.lineTo(P.l + pw, y); g.stroke(); g.fillText(d.yFmt(t), P.l - 8, y); }
+    const band = pw / n, bw = Math.min(24, band * .6);
+    this.band = band; this.bars = [];
+    d.values.forEach((v, i) => {
+      const cx = P.l + band * (i + .5);
+      this.axisText(g); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(d.labels[i], cx, P.t + ph + 7);
+      if (v == null) return;
+      const y = Y(v), x = cx - bw / 2, h = P.t + ph - y, r = Math.min(4, h);
+      g.fillStyle = css(d.color);
+      g.beginPath(); g.moveTo(x, P.t + ph); g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r); g.lineTo(x + bw - r, y); g.arcTo(x + bw, y, x + bw, y + r, r); g.lineTo(x + bw, P.t + ph); g.closePath(); g.fill();
+      if (this.hi === i) { g.strokeStyle = css('--text'); g.lineWidth = 1.5; g.stroke(); }
+      this.axisText(g); g.fillStyle = css('--text'); g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(d.labelFmt(v), cx, y - 4);
+      this.bars.push(i);
+    });
+    g.strokeStyle = css('--border'); g.beginPath(); g.moveTo(P.l, P.t + ph + .5); g.lineTo(P.l + pw, P.t + ph + .5); g.stroke();
+  }
+  hover(e) {
+    if (!this.data || !e) { if (this.hi != null) { this.hi = null; this.draw(); } this.hideTip(); return; }
+    const r = this.cv.getBoundingClientRect(), mx = e.clientX - r.left;
+    const i = Math.floor((mx - this.pad.l) / this.band);
+    if (i < 0 || i >= this.data.labels.length || this.data.values[i] == null) { this.hover(null); return; }
+    if (this.hi !== i) { this.hi = i; this.draw(); }
+    this.showTip(this.data.tip(i), this.pad.l + this.band * (i + .5), e.clientY - r.top);
+  }
+  overlay() {}
+}
+
+class HeatChart extends Chart {
+  render(g, w) {
+    const d = this.data, P = this.pad;
+    const pw = w - P.l - P.r, ph = this.h - P.t - P.b; this.pw = pw; this.ph = ph;
+    const cols = d.cols, cw = pw / cols, rh = ph / 24;
+    this.cw = cw; this.rh = rh;
+    for (let c = 0; c < cols; c++) for (let h = 0; h < 24; h++) {
+      const v = d.grid[c * 24 + h];
+      if (v == null || isNaN(v)) continue;
+      g.fillStyle = seqColor((v - d.lo) / (d.hi - d.lo || 1));
+      g.fillRect(P.l + c * cw, P.t + h * rh, Math.ceil(cw + .3), Math.ceil(rh + .3));
+    }
+    this.axisText(g); g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (const h of [0, 6, 12, 18]) g.fillText(h === 0 ? '12 AM' : h === 12 ? '12 PM' : (h % 12) + (h < 12 ? ' AM' : ' PM'), P.l - 8, P.t + (h + .5) * rh);
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (const t of d.xTicks) g.fillText(t.label, P.l + (t.c + .5) * cw, P.t + ph + 7);
+    if (this.hi != null) { const [c, h] = this.hi; g.strokeStyle = css('--text'); g.lineWidth = 1.5; g.strokeRect(P.l + c * cw, P.t + h * rh, cw, rh); }
+  }
+  hover(e) {
+    if (!this.data || !e) { if (this.hi) { this.hi = null; this.draw(); } this.hideTip(); return; }
+    const r = this.cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const c = Math.floor((mx - this.pad.l) / this.cw), h = Math.floor((my - this.pad.t) / this.rh);
+    if (c < 0 || c >= this.data.cols || h < 0 || h > 23) { this.hover(null); return; }
+    this.hi = [c, h]; this.draw();
+    const v = this.data.grid[c * 24 + h];
+    this.showTip(`<div class="tt">${esc(this.data.label(c, h))}</div><div class="row"><span>Carbon intensity</span><span>${v == null || isNaN(v) ? 'no data' : N0.format(v) + ' g/kWh'}</span></div>`, mx, my);
+  }
+  overlay() {}
+}
+
+// x ticks for a time axis: picks the finest calendar boundary that fits
+function timeTicks(xs, res, tz, width) {
+  const want = Math.max(2, Math.floor(width / 90));
+  const ztz = res === 'hour' ? tz : 'UTC';
+  const P = xs.map(t => parts(t, ztz));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const hourLbl = p => p.h === 0 ? `${MON[p.m - 1]} ${p.d}` : (p.h % 12 || 12) + (p.h < 12 ? ' AM' : ' PM');
+  const levels = [
+    res === 'hour' && { key: p => p.day * 24 + p.h, keep: p => p.h % 3 === 0, label: hourLbl },
+    res === 'hour' && { key: p => p.day * 24 + p.h, keep: p => p.h % 6 === 0, label: hourLbl },
+    res === 'hour' && { key: p => p.day * 24 + p.h, keep: p => p.h % 12 === 0, label: hourLbl },
+    res !== 'week' && { key: p => p.day, keep: () => true, label: p => `${MON[p.m - 1]} ${p.d}` },
+    res !== 'week' && { key: p => p.day, keep: (p) => (p.day + 4) % 2 === 0, label: p => `${MON[p.m - 1]} ${p.d}` },
+    { key: p => Math.floor((p.day + 3) / 7), keep: () => true, label: p => `${MON[p.m - 1]} ${p.d}` },
+    { key: p => p.y * 12 + p.m, keep: () => true, label: p => p.m === 1 ? String(p.y) : MON[p.m - 1] },
+    { key: p => p.y * 12 + p.m, keep: p => p.m % 3 === 1, label: p => p.m === 1 ? String(p.y) : MON[p.m - 1] },
+    { key: p => p.y, keep: () => true, label: p => String(p.y) },
+  ].filter(Boolean);
+  for (const L of levels) {
+    const out = [];
+    for (let i = 1; i < xs.length; i++) if (L.key(P[i]) !== L.key(P[i - 1]) && L.keep(P[i])) out.push({ x: xs[i], label: L.label(P[i]) });
+    if (out.length <= want) return out;
+  }
+  return [];
+}
+
+// ---------------------------------------------------------------- DuckDB
+let dbPromise = null, conn = null;
+async function db() {
+  if (dbPromise) return dbPromise;
+  dbPromise = (async () => {
+    let duckdb, bundles;
+    if (DUCKDB_LOCAL) {
+      const base = new URL(DUCKDB_LOCAL.replace(/\/?$/, '/'), location.href).href;
+      duckdb = await import(base + 'duckdb.bundle.mjs');
+      bundles = {
+        mvp: { mainModule: base + 'duckdb-mvp.wasm', mainWorker: base + 'duckdb-browser-mvp.worker.js' },
+        eh: { mainModule: base + 'duckdb-eh.wasm', mainWorker: base + 'duckdb-browser-eh.worker.js' },
+      };
+    } else {
+      duckdb = await import(`https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@${DUCKDB_VERSION}/+esm`);
+      bundles = duckdb.getJsDelivrBundles();
+    }
+    const bundle = await duckdb.selectBundle(bundles);
+    const workerUrl = URL.createObjectURL(new Blob([`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }));
+    const d = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), new Worker(workerUrl));
+    await d.instantiate(bundle.mainModule, bundle.pthreadWorker);
+    URL.revokeObjectURL(workerUrl);
+    conn = await d.connect();
+    if (recent) await loadRecentTables(d);
+    return d;
+  })();
+  return dbPromise;
+}
+async function q(sql) {
+  await db();
+  const t = await conn.query(sql);
+  return t.toArray().map(r => r.toJSON());
+}
+
+const tsStr = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+async function loadRecentTables(d) {
+  const start = Date.parse(recent.start);
+  const f = ['respondent,ts_utc,fueltype,mwh'], h = ['respondent,ts_utc,gen_mwh,storage_mwh,co2e_tonnes,intensity_g_per_kwh,fossil_share,nuclear_share,renewable_share,other_share,mix_mismatch'], r = ['respondent,ts_utc,demand,demand_forecast,net_generation,interchange,demand_flagged'];
+  const v = x => x == null ? '' : x;
+  for (const [code, e] of Object.entries(recent.respondents)) {
+    const c = safeCode(code), mm = new Set(e.mix_mismatch || []), df = new Set(e.demand_flagged || []);
+    for (let i = 0; i < recent.hours; i++) {
+      const ts = tsStr(start + i * 3600e3);
+      for (const [ft, arr] of Object.entries(e.fuel || {})) if (arr[i] != null) f.push(`${c},${ts},${safeCode(ft)},${arr[i]}`);
+      if (e.gen_mwh?.[i] != null) h.push([c, ts, e.gen_mwh[i], v(e.storage_mwh[i]), v(e.co2e_tonnes[i]), v(e.intensity_g_per_kwh[i]), v(e.fossil_share[i]), v(e.nuclear_share[i]), v(e.renewable_share[i]), v(e.other_share[i]), mm.has(i)].join(','));
+      if ([e.demand, e.demand_forecast, e.net_generation, e.interchange].some(a => a?.[i] != null)) r.push([c, ts, v(e.demand?.[i]), v(e.demand_forecast?.[i]), v(e.net_generation?.[i]), v(e.interchange?.[i]), df.has(i)].join(','));
+    }
+  }
+  await d.registerFileText('recent_fuel.csv', f.join('\n'));
+  await d.registerFileText('recent_hourly.csv', h.join('\n'));
+  await d.registerFileText('recent_region.csv', r.join('\n'));
+  await conn.query(`CREATE TABLE recent_fuel AS SELECT * FROM read_csv('recent_fuel.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'fueltype': 'VARCHAR', 'mwh': 'DOUBLE'})`);
+  await conn.query(`CREATE TABLE recent_hourly AS SELECT * FROM read_csv('recent_hourly.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'gen_mwh': 'DOUBLE', 'storage_mwh': 'DOUBLE', 'co2e_tonnes': 'DOUBLE', 'intensity_g_per_kwh': 'DOUBLE', 'fossil_share': 'DOUBLE', 'nuclear_share': 'DOUBLE', 'renewable_share': 'DOUBLE', 'other_share': 'DOUBLE', 'mix_mismatch': 'BOOLEAN'})`);
+  await conn.query(`CREATE TABLE recent_region AS SELECT * FROM read_csv('recent_region.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'demand': 'DOUBLE', 'demand_forecast': 'DOUBLE', 'net_generation': 'DOUBLE', 'interchange': 'DOUBLE', 'demand_flagged': 'BOOLEAN'})`);
+}
+
+const COLS = {
+  fuel: 'respondent, ts_utc, fueltype, mwh',
+  hourly: 'respondent, ts_utc, gen_mwh, storage_mwh, co2e_tonnes, intensity_g_per_kwh, fossil_share, nuclear_share, renewable_share, other_share, mix_mismatch',
+  region: 'respondent, ts_utc, demand, demand_forecast, net_generation, interchange, demand_flagged',
+};
+// Parquet history for the given years, plus the recent hours (which win where they overlap)
+function src(kind, y0, y1) {
+  const files = manifest.files[kind].filter(f => f.year >= y0 && f.year <= y1).map(f => `'${DATA_URL}/${f.path}'`);
+  const partsSql = [];
+  if (files.length) partsSql.push(`SELECT ${COLS[kind]} FROM read_parquet([${files.join(', ')}])${recent ? ` WHERE ts_utc < TIMESTAMP '${tsStr(recentStartMs)}'` : ''}`);
+  if (recent && new Date(latestMs).getUTCFullYear() >= y0 && new Date(recentStartMs).getUTCFullYear() <= y1) partsSql.push(`SELECT ${COLS[kind]} FROM recent_${kind}`);
+  if (!partsSql.length) return null;
+  return `(${partsSql.join(' UNION ALL ')})`;
+}
+function catCase() {
+  const w = CATS.filter(c => c.codes.length).map(c => `WHEN fueltype IN (${c.codes.map(x => `'${x}'`).join(', ')}) THEN '${c.key}'`);
+  const st = [...STORAGE].map(x => `'${safeCode(x)}'`).join(', ') || "''";
+  return `CASE ${w.join(' ')} WHEN fueltype IN (${st}) THEN 'storage' ELSE 'other' END`;
+}
+function rangeInfo(key) {
+  const r = RANGES.find(r => r[0] === key) || RANGES[1];
+  const days = r[2];
+  const startMs = days ? latestMs - days * 864e5 + 3600e3 : null;
+  const res = !days ? 'week' : days <= 30 ? 'hour' : 'day';
+  const y0 = startMs ? new Date(startMs).getUTCFullYear() : Math.min(...manifest.years);
+  const y1 = new Date(latestMs).getUTCFullYear();
+  return { startMs, res, y0, y1, label: r[1], days };
+}
+const bucketSql = (res) => res === 'hour' ? 'ts_utc' : `date_trunc('${res}', ts_utc)`;
+const STEP = { hour: 3600e3, day: 864e5, week: 7 * 864e5 };
+
+// regular x grid so gaps show as gaps
+function grid(startMs, endMs, res) {
+  const xs = [];
+  if (res === 'week') { // Mondays, UTC
+    let t = startMs; const d = new Date(t); const dow = (d.getUTCDay() + 6) % 7; t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - dow * 864e5;
+    for (; t <= endMs; t += STEP.week) xs.push(t);
+  } else if (res === 'day') {
+    const d = new Date(startMs); for (let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); t <= endMs; t += 864e5) xs.push(t);
+  } else { for (let t = startMs; t <= endMs; t += 3600e3) xs.push(t); }
+  return xs;
+}
+
+async function mixData(ba, rk) {
+  const R = rangeInfo(rk);
+  const fsrc = src('fuel', R.y0, R.y1), rsrc = src('region', R.y0, R.y1);
+  if (!fsrc) return null;
+  const cond = `respondent = '${safeCode(ba)}'` + (R.startMs ? ` AND ts_utc >= TIMESTAMP '${tsStr(R.startMs)}'` : '');
+  const B = bucketSql(R.res).replace(/ts_utc/g, 'ts_utc');
+  const [rows, dem] = await Promise.all([
+    q(`WITH h AS (SELECT ts_utc, ${catCase()} AS cat, sum(mwh) AS mwh FROM ${fsrc} WHERE ${cond} GROUP BY 1, 2),
+        b AS (SELECT ${B} AS bkt, cat, sum(CASE WHEN cat = 'storage' THEN mwh ELSE greatest(mwh, 0) END) AS mwh FROM h GROUP BY 1, 2),
+        n AS (SELECT ${B} AS bkt, count(DISTINCT ts_utc) AS hrs FROM h GROUP BY 1)
+        SELECT epoch_ms(bkt)::DOUBLE AS t, cat, (mwh / hrs)::DOUBLE AS mw, hrs::INTEGER AS hrs FROM b JOIN n USING (bkt) ORDER BY t`),
+    rsrc ? q(`SELECT epoch_ms(${B})::DOUBLE AS t, avg(demand)::DOUBLE AS d FROM ${rsrc} WHERE ${cond} GROUP BY 1`) : [],
+  ]);
+  if (!rows.length) return { R, xs: [], by: {}, demand: [], hrs: [] };
+  const end = Math.max(...rows.map(r => r.t));
+  const xs = grid(R.startMs ?? rows[0].t, end, R.res);
+  const idx = new Map(xs.map((t, i) => [t, i]));
+  const by = Object.fromEntries([...CATS.map(c => c.key), 'storage'].map(k => [k, new Array(xs.length).fill(null)]));
+  const hrs = new Array(xs.length).fill(0);
+  for (const r of rows) { const i = idx.get(r.t); if (i == null) continue; by[r.cat][i] = r.mw; hrs[i] = r.hrs; }
+  for (let i = 0; i < xs.length; i++) if (hrs[i]) for (const c of CATS) if (by[c.key][i] == null) by[c.key][i] = 0;
+  const demand = new Array(xs.length).fill(null);
+  for (const r of dem) { const i = idx.get(r.t); if (i != null && r.d != null) demand[i] = r.d; }
+  return { R, xs, by, demand, hrs };
+}
+
+// ---------------------------------------------------------------- views
+const charts = {};
+const tables = {};   // key -> () => {cols, rows}
+
+function legendHtml(items) {
+  return items.map(it => it.line
+    ? `<span class="k"><i class="ln" style="background:${css(it.color)}"></i>${esc(it.name)}</span>`
+    : `<span class="k"><i class="swatch" style="background:${css(it.color)}"></i>${esc(it.name)}</span>`).join('');
+}
+function presentCats(by) { return CATS.filter(c => by[c.key].some(v => v)); }
+
+function mixSeries(m, share) {
+  const cats = presentCats(m.by);
+  const series = cats.map(c => ({ name: c.name, color: '--' + c.key, type: 'area', values: m.by[c.key] }));
+  if (share) {
+    const tot = m.xs.map((_, i) => cats.reduce((a, c) => a + Math.max(0, m.by[c.key][i] || 0), 0));
+    series.forEach(s => s.values = s.values.map((v, i) => v == null || !tot[i] ? null : Math.max(0, v) / tot[i]));
+  }
+  return { cats, series };
+}
+
+function tableFrom(key, cols, rows) {
+  tables[key] = { cols, rows };
+  const el = $(`#${key}-table`);
+  if (el && el.classList.contains('on')) renderTable(key);
+}
+function renderTable(key) {
+  const el = $(`#${key}-table`), t = tables[key];
+  if (!el || !t) return;
+  el.innerHTML = `<table><thead><tr>${t.cols.map((c, i) => `<th class="${i ? 'num' : ''}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map((v, i) => `<td class="${i ? 'num' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function downloadCsv(key) {
+  const t = tables[key]; if (!t) return;
+  const q2 = s => /[",\n]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : s;
+  const body = [t.cols, ...t.rows].map(r => r.map(q2).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv' }));
+  a.download = `grid-mix-${S.ba}-${key}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function xLabel(res, tz) { return res === 'hour' ? t => fmtHour(t, tz) : res === 'day' ? fmtDay : fmtWeek; }
+
+function drawMix(chart, m, share, key) {
+  const tz = tzOf(S.ba);
+  const { cats, series } = mixSeries(m, share);
+  const big = Math.max(0, ...m.xs.map((_, i) => cats.reduce((a, c) => a + Math.max(0, m.by[c.key][i] || 0), 0)), ...m.demand.filter(v => v != null)) >= 2000;
+  if (!share && m.demand.some(v => v != null)) series.push({ name: 'Demand', color: '--demand', type: 'line', width: 1.5, values: m.demand });
+  chart.set({
+    x: m.xs, series,
+    xTicks: timeTicks(m.xs, m.R.res, tz, chart.el.clientWidth - 70),
+    yFmt: share ? (v => Math.round(v * 100) + '%') : big ? (v => N0.format(v / 1000)) : (v => N0.format(v)),
+    yLabel: share ? '' : big ? 'GW' : 'MW', yMax: share ? 1 : undefined,
+    vFmt: share ? (v => pct(v, 1)) : power,
+    xFmt: xLabel(m.R.res, tz),
+    extra: i => {
+      const out = [];
+      const st = m.by.storage[i];
+      if (st != null && st !== 0) out.push([st > 0 ? 'Storage discharging' : 'Storage charging', power(Math.abs(st))]);
+      if (m.R.res !== 'hour' && m.hrs[i]) out.push(['Hours with data', String(m.hrs[i])]);
+      return out;
+    },
+  });
+  const leg = [...cats].reverse().map(c => ({ name: c.name, color: '--' + c.key }));
+  if (!share && m.demand.some(v => v != null)) leg.push({ name: 'Demand', color: '--demand', line: true });
+  const lab = xLabel(m.R.res, tz);
+  tableFrom(key, ['Time', ...cats.map(c => c.name + (share ? ' (%)' : ' (MW)')), ...(share ? [] : ['Storage (MW)', 'Demand (MW)'])],
+    m.xs.map((t, i) => [lab(t), ...cats.map(c => { const v = series.find(s => s.name === c.name).values[i]; return v == null ? '' : share ? (v * 100).toFixed(1) : Math.round(v); }),
+      ...(share ? [] : [m.by.storage[i] == null ? '' : Math.round(m.by.storage[i]), m.demand[i] == null ? '' : Math.round(m.demand[i])])]));
+  return legendHtml(leg);
+}
+
+let token = 0;
+async function renderOverview() {
+  renderTiles();
+  renderGridTable();
+  const my = ++token;
+  charts.ov.message('Loading the last 7 days…');
+  try {
+    const m = await mixData(S.ba, '7d');
+    if (my !== token) return;
+    if (!m || !m.xs.length) { charts.ov.clear('No generation data for this grid in the last 7 days'); $('#ov-legend').innerHTML = ''; return; }
+    $('#ov-legend').innerHTML = drawMix(charts.ov, m, false, 'ov');
+  } catch (e) { fail(charts.ov, e); }
+}
+
+function latestIndex(e) {
+  for (let i = recent.hours - 1; i >= 0; i--) if (e.gen_mwh?.[i] != null) return i;
+  return -1;
+}
+function catSharesAt(e, i) {
+  const out = Object.fromEntries(CATS.map(c => [c.key, 0])); let tot = 0;
+  for (const [ft, arr] of Object.entries(e.fuel || {})) {
+    const v = arr[i]; if (v == null || STORAGE.has(ft)) continue;
+    const k = CODE_CAT[ft] || 'other'; out[k] += Math.max(0, v); tot += Math.max(0, v);
+  }
+  return { mw: out, tot };
+}
+function renderTiles() {
+  const el = $('#tiles');
+  const e = recent?.respondents?.[S.ba];
+  const i = e ? latestIndex(e) : -1;
+  if (i < 0) {
+    const r = RESP[S.ba];
+    el.innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="label">Latest hour</div><div class="sub">No recent data for ${esc(r?.name || S.ba)}.${r?.last_hour ? ` It last reported on ${esc(fmtDay(Date.parse(r.last_hour)))}.` : ''}</div></div>`;
+    return;
+  }
+  const t = Date.parse(recent.start) + i * 3600e3, tz = tzOf(S.ba);
+  const { mw, tot } = catSharesAt(e, i);
+  const top = CATS.map(c => [c, mw[c.key]]).sort((a, b) => b[1] - a[1])[0];
+  const clean = tot ? CATS.filter(c => LOW_CARBON.has(c.key)).reduce((a, c) => a + mw[c.key], 0) / tot : null;
+  const ci = e.intensity_g_per_kwh[i], dem = e.demand?.[i];
+  const when = fmtHour(t, tz);
+  el.innerHTML = `
+    <div class="tile"><div class="label">Carbon intensity</div><div class="value">${ci == null ? '–' : N0.format(ci)}<small>g CO2e/kWh</small></div><div class="sub">${esc(when)}</div></div>
+    <div class="tile"><div class="label">Low carbon share</div><div class="value">${pct(clean)}</div><div class="sub">Nuclear, hydro, wind and solar</div></div>
+    <div class="tile"><div class="label">Largest source</div><div class="value" style="font-size:22px;padding-top:4px"><i class="swatch" style="background:${css('--' + top[0].key)}"></i>${esc(top[0].name)}</div><div class="sub">${power(top[1])}, ${pct(tot ? top[1] / tot : null)} of generation</div></div>
+    <div class="tile"><div class="label">Demand</div><div class="value">${dem == null ? '–' : power(dem).replace(/ (GW|MW)$/, '<small>$1</small>')}</div><div class="sub">Generation ${power(tot)}</div></div>`;
+}
+
+let gridSort = { k: 'ci', dir: 1 };
+function renderGridTable() {
+  const tb = $('#grid-table');
+  if (!recent) { tb.innerHTML = '<tbody><tr><td>Recent data is unavailable right now.</td></tr></tbody>'; return; }
+  const rows = [];
+  for (const [code, e] of Object.entries(recent.respondents)) {
+    const r = RESP[code]; if (!r || r.kind !== S.gridKind) continue;
+    const i = latestIndex(e); if (i < 0) continue;
+    const { mw, tot } = catSharesAt(e, i);
+    if (!tot) continue;
+    const clean = CATS.filter(c => LOW_CARBON.has(c.key)).reduce((a, c) => a + mw[c.key], 0) / tot;
+    rows.push({ code, name: r.name, mw, tot, clean, ci: e.intensity_g_per_kwh[i], t: Date.parse(recent.start) + i * 3600e3 });
+  }
+  const k = gridSort.k, dir = gridSort.dir;
+  rows.sort((a, b) => k === 'name' ? dir * a.code.localeCompare(b.code) : dir * ((a[k] ?? Infinity) - (b[k] ?? Infinity)));
+  const arrow = key => gridSort.k === key ? (gridSort.dir > 0 ? ' ↑' : ' ↓') : '';
+  tb.innerHTML = `<thead><tr>
+      <th class="sort" data-k="name">Grid${arrow('name')}</th><th>Mix</th>
+      <th class="num sort" data-k="clean">Low carbon${arrow('clean')}</th>
+      <th class="num sort" data-k="ci">g CO2e/kWh${arrow('ci')}</th>
+      <th class="num sort" data-k="tot">Generation${arrow('tot')}</th>
+      <th class="num">Hour</th></tr></thead>
+    <tbody>${rows.map(r => `<tr class="pick${r.code === S.ba ? ' sel' : ''}" data-code="${esc(r.code)}">
+      <td><span class="code">${esc(r.code)}</span> ${esc(r.name)}</td>
+      <td><span class="mix" title="${esc(CATS.filter(c => r.mw[c.key] > 0).map(c => `${c.name} ${pct(r.mw[c.key] / r.tot)}`).join(', '))}">${CATS.map(c => r.mw[c.key] / r.tot >= .004 ? `<i style="width:${(r.mw[c.key] / r.tot * 100).toFixed(2)}%;background:${css('--' + c.key)}"></i>` : '').join('')}</span></td>
+      <td class="num">${pct(r.clean)}</td><td class="num">${r.ci == null ? '–' : N0.format(r.ci)}</td>
+      <td class="num">${power(r.tot)}</td>
+      <td class="num" style="color:var(--text-2)">${esc(dtf(tzOf(r.code), { month: 'short', day: 'numeric', hour: 'numeric' }).format(r.t))} ${esc(tzAbbr(r.t, tzOf(r.code)))}</td></tr>`).join('')}</tbody>`;
+  $('#grid-note').textContent = `${rows.length} ${S.gridKind === 'ba' ? 'balancing authorities' : 'regions'} reporting · click a row to open that grid · click a heading to sort`;
+}
+
+async function renderMix() {
+  const my = ++token;
+  charts.mix.message('Loading…');
+  const R = rangeInfo(S.range);
+  $('#mix-title').textContent = S.mode === 'share' ? 'Share of generation by fuel' : 'Generation by fuel';
+  $('#mix-note').textContent = R.res === 'hour' ? 'Average power each hour' : R.res === 'day' ? 'Average power each day' : 'Average power each week';
+  try {
+    const m = await mixData(S.ba, S.range);
+    if (my !== token) return;
+    if (!m || !m.xs.length) { charts.mix.clear('No data for this grid and range'); $('#mix-legend').innerHTML = ''; $('#mix-totals').innerHTML = ''; return; }
+    $('#mix-legend').innerHTML = drawMix(charts.mix, m, S.mode === 'share', 'mix');
+    // totals
+    const step = STEP[m.R.res] / 3600e3;
+    const e = {}; let tot = 0;
+    for (const c of CATS) { e[c.key] = m.by[c.key].reduce((a, v, i) => a + Math.max(0, v || 0) * (m.hrs[i] || 0), 0); tot += e[c.key]; }
+    const st = m.by.storage.reduce((a, v, i) => a + (v || 0) * (m.hrs[i] || 0), 0);
+    const cats = CATS.filter(c => e[c.key] > 0);
+    $('#mix-totals').innerHTML = `<thead><tr><th>Fuel</th><th class="num">Energy</th><th class="num">Share</th></tr></thead><tbody>
+      ${cats.map(c => `<tr><td><i class="swatch" style="background:${css('--' + c.key)}"></i>${esc(c.name)}</td><td class="num">${energy(e[c.key])}</td><td class="num">${pct(e[c.key] / tot, 1)}</td></tr>`).join('')}
+      <tr><td style="font-weight:600">Total generation</td><td class="num" style="font-weight:600">${energy(tot)}</td><td class="num">100%</td></tr>
+      ${st ? `<tr><td style="color:var(--text-2)">Storage, net</td><td class="num" style="color:var(--text-2)">${energy(st)}</td><td class="num"></td></tr>` : ''}</tbody>`;
+    void step;
+  } catch (err) { fail(charts.mix, err); }
+}
+
+const METRIC = {
+  intensity: { name: 'Carbon intensity', unit: 'g CO2e/kWh', sql: 'sum(co2e_tonnes) * 1000 / nullif(sum(gen_mwh), 0)', fmt: v => N0.format(v) + ' g/kWh', axis: v => N0.format(v), js: (a) => a.co2 * 1000 / a.gen },
+  clean: { name: 'Low carbon share', unit: '%', sql: 'sum(gen_mwh * (nuclear_share + renewable_share)) / nullif(sum(gen_mwh), 0)', fmt: v => pct(v, 1), axis: v => Math.round(v * 100) + '%', js: a => (a.nuc + a.ren) / a.gen },
+  renewable: { name: 'Renewable share', unit: '%', sql: 'sum(gen_mwh * renewable_share) / nullif(sum(gen_mwh), 0)', fmt: v => pct(v, 1), axis: v => Math.round(v * 100) + '%', js: a => a.ren / a.gen },
+  fossil: { name: 'Fossil share', unit: '%', sql: 'sum(gen_mwh * fossil_share) / nullif(sum(gen_mwh), 0)', fmt: v => pct(v, 1), axis: v => Math.round(v * 100) + '%', js: a => a.fos / a.gen },
+};
+
+async function renderCarbon() {
+  const my = ++token;
+  charts.ci.message('Loading…'); charts.heat.message('Loading…'); charts.year.message('Loading…');
+  const R = rangeInfo(S.range), tz = tzOf(S.ba), ba = safeCode(S.ba);
+  const years = manifest.years;
+  if (!S.heatYear || !years.includes(S.heatYear)) S.heatYear = years[years.length - 1];
+  $('#heat-year').innerHTML = [...years].reverse().map(y => `<option${y === S.heatYear ? ' selected' : ''}>${y}</option>`).join('');
+  try {
+    const hs = src('hourly', R.y0, R.y1);
+    const B = bucketSql(R.res);
+    const cond = `respondent = '${ba}'` + (R.startMs ? ` AND ts_utc >= TIMESTAMP '${tsStr(R.startMs)}'` : '');
+    const rows = await q(`SELECT epoch_ms(${B})::DOUBLE AS t, (sum(co2e_tonnes) * 1000 / nullif(sum(gen_mwh), 0))::DOUBLE AS g FROM ${hs} WHERE ${cond} GROUP BY 1 ORDER BY 1`);
+    if (my !== token) return;
+    if (!rows.length) charts.ci.clear('No data for this grid and range');
+    else {
+      const xs = grid(R.startMs ?? rows[0].t, rows[rows.length - 1].t, R.res), idx = new Map(xs.map((t, i) => [t, i]));
+      const vals = new Array(xs.length).fill(null); for (const r of rows) { const i = idx.get(r.t); if (i != null) vals[i] = r.g; }
+      charts.ci.set({ x: xs, series: [{ name: 'Carbon intensity', color: '--line', type: 'line', values: vals }],
+        xTicks: timeTicks(xs, R.res, tz, charts.ci.el.clientWidth - 70), yFmt: v => N0.format(v), yLabel: 'g/kWh',
+        vFmt: v => N0.format(v) + ' g/kWh', xFmt: xLabel(R.res, tz) });
+      const lab = xLabel(R.res, tz);
+      tableFrom('ci', ['Time', 'g CO2e/kWh'], xs.map((t, i) => [lab(t), vals[i] == null ? '' : Math.round(vals[i])]));
+    }
+  } catch (err) { fail(charts.ci, err); }
+  renderHeat(my);
+  try {
+    const hs = src('hourly', Math.min(...years), Math.max(...years));
+    const rows = await q(`SELECT year(ts_utc)::INTEGER AS y, (sum(co2e_tonnes) * 1000 / nullif(sum(gen_mwh), 0))::DOUBLE AS g, count(*)::INTEGER AS n FROM ${hs} WHERE respondent = '${ba}' GROUP BY 1 ORDER BY 1`);
+    if (my !== token) return;
+    if (!rows.length) { charts.year.clear('No data'); return; }
+    charts.year.set({ labels: rows.map(r => String(r.y)), values: rows.map(r => r.g), color: '--line', yFmt: v => N0.format(v), labelFmt: v => N0.format(v),
+      tip: i => `<div class="tt">${rows[i].y}</div><div class="row"><span>Average</span><span>${N0.format(rows[i].g)} g/kWh</span></div><div class="row muted"><span>Hours with data</span><span>${N0.format(rows[i].n)}</span></div>` });
+  } catch (err) { fail(charts.year, err); }
+}
+async function renderHeat(my = token) {
+  const Y = S.heatYear, tz = tzOf(S.ba), ba = safeCode(S.ba);
+  try {
+    const hs = src('hourly', Y, Y + 1);
+    const rows = await q(`SELECT epoch_ms(ts_utc)::DOUBLE AS t, intensity_g_per_kwh::DOUBLE AS g FROM ${hs} WHERE respondent = '${ba}' AND ts_utc >= TIMESTAMP '${Y}-01-01 00:00:00' - INTERVAL 1 DAY AND ts_utc < TIMESTAMP '${Y + 1}-01-01 00:00:00' + INTERVAL 1 DAY`);
+    if (my !== token) return;
+    const days = (Date.UTC(Y + 1, 0, 1) - Date.UTC(Y, 0, 1)) / 864e5, d0 = Date.UTC(Y, 0, 1) / 864e5;
+    const g = new Float64Array(days * 24).fill(NaN);
+    const vals = [];
+    for (const r of rows) {
+      if (r.g == null) continue;
+      const p = parts(r.t, tz); if (p.y !== Y) continue;
+      g[(p.day - d0) * 24 + p.h] = r.g; vals.push(r.g);
+    }
+    if (!vals.length) { charts.heat.clear(`No data for ${Y}`); $('#heat-legend').innerHTML = ''; return; }
+    vals.sort((a, b) => a - b);
+    const lo = vals[Math.floor(vals.length * .02)], hi = vals[Math.floor(vals.length * .98)];
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const xTicks = MON.map((m, i) => ({ c: (Date.UTC(Y, i, 1) / 864e5) - d0, label: m })).filter((_, i) => charts.heat.el.clientWidth > 600 || i % 2 === 0);
+    charts.heat.set({ cols: days, grid: g, lo, hi, xTicks,
+      label: (c, h) => `${dtf('UTC', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format((d0 + c) * 864e5)}, ${(h % 12 || 12) + (h < 12 ? ' AM' : ' PM')}` });
+    const ramp = css('--seq').split(',').map(s => s.trim());
+    $('#heat-legend').innerHTML = `<span>${N0.format(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${ramp.join(',')})"></span><span>${N0.format(hi)} g CO2e/kWh</span><span style="margin-left:8px">Blank cells have no data</span>`;
+    $('#heat-note').textContent = `Each column is a day, each row an hour of the day (${tz === 'UTC' ? 'UTC' : tzAbbr(Date.UTC(Y, 6, 1), tz) + ' / ' + tzAbbr(Date.UTC(Y, 0, 1), tz)}). Colors span the year's 2nd to 98th percentile.`;
+  } catch (err) { fail(charts.heat, err); }
+}
+
+async function renderCompare() {
+  const my = ++token;
+  const M = METRIC[S.metric] || METRIC.intensity;
+  $('#cmp-metric').value = S.metric;
+  const codes = S.cmp.filter(c => RESP[c]);
+  $('#cmp-chips').innerHTML = codes.map((c, i) => `<span class="chip"><i class="swatch" style="background:${css('--c' + (i + 1))};margin:0"></i>${esc(c)}<button data-rm="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');
+  $('#cmp-add').innerHTML = `<option value="">${codes.length >= 4 ? 'Up to 4 grids' : '+ Add a grid'}</option>` + baOptions(c => !codes.includes(c));
+  $('#cmp-add').disabled = codes.length >= 4;
+  const years = manifest.years;
+  if (!S.cmpYear || !years.includes(S.cmpYear)) S.cmpYear = years.length > 1 ? years[years.length - 2] : years[0];
+  $('#cmp-year-sel').innerHTML = [...years].reverse().map(y => `<option${y === S.cmpYear ? ' selected' : ''}>${y}</option>`).join('');
+  $('#cmp-year-note').textContent = `${M.name} for each calendar year. The current year is partial.`;
+  $('#cmp-day-note').textContent = `${M.name} by hour of the day in ${S.cmpYear}, each grid in ${S.tz === 'UTC' ? 'UTC' : 'its own local time'}`;
+  const leg = legendHtml(codes.map((c, i) => ({ name: `${c} ${RESP[c].name}`, color: '--c' + (i + 1), line: true })));
+  $('#cmp-legend').innerHTML = leg; $('#cmp-legend2').innerHTML = leg;
+  if (!codes.length) { charts.cy.clear('Add a grid to compare'); charts.cd.clear('Add a grid to compare'); return; }
+  charts.cy.message('Loading…'); charts.cd.message('Loading…');
+  const list = codes.map(c => `'${c}'`).join(', ');
+  try {
+    const rows = await q(`SELECT respondent, year(ts_utc)::INTEGER AS y, (${M.sql})::DOUBLE AS v FROM ${src('hourly', Math.min(...years), Math.max(...years))} WHERE respondent IN (${list}) GROUP BY 1, 2 ORDER BY 2`);
+    if (my !== token) return;
+    const ys = [...new Set(rows.map(r => r.y))].sort();
+    const series = codes.map((c, i) => ({ name: c, color: '--c' + (i + 1), type: 'line', values: ys.map(y => rows.find(r => r.respondent === c && r.y === y)?.v ?? null) }));
+    charts.cy.set({ x: ys, xMin: ys[0] - .3, xMax: ys[ys.length - 1] + .3, series, dots: true, xTicks: ys.map(y => ({ x: y, label: String(y) })),
+      yFmt: M.axis, vFmt: M.fmt, xFmt: y => String(y), yMin: S.metric === 'intensity' ? 0 : 0, yMax: S.metric === 'intensity' ? undefined : 1 });
+    tableFrom('cy', ['Year', ...codes], ys.map((y, j) => [y, ...series.map(s => s.values[j] == null ? '' : S.metric === 'intensity' ? Math.round(s.values[j]) : (s.values[j] * 100).toFixed(1) + '%')]));
+  } catch (err) { fail(charts.cy, err); }
+  try {
+    const Y = S.cmpYear;
+    const rows = await q(`SELECT respondent, epoch_ms(ts_utc)::DOUBLE AS t, gen_mwh::DOUBLE AS gen, co2e_tonnes::DOUBLE AS co2, (gen_mwh * fossil_share)::DOUBLE AS fos, (gen_mwh * nuclear_share)::DOUBLE AS nuc, (gen_mwh * renewable_share)::DOUBLE AS ren FROM ${src('hourly', Y, Y)} WHERE respondent IN (${list}) AND year(ts_utc) = ${Y} AND gen_mwh > 0`);
+    if (my !== token) return;
+    const acc = Object.fromEntries(codes.map(c => [c, Array.from({ length: 24 }, () => ({ gen: 0, co2: 0, fos: 0, nuc: 0, ren: 0 }))]));
+    for (const r of rows) { const h = parts(r.t, tzOf(r.respondent)).h, a = acc[r.respondent][h]; a.gen += r.gen; a.co2 += r.co2 || 0; a.fos += r.fos || 0; a.nuc += r.nuc || 0; a.ren += r.ren || 0; }
+    const xs = [...Array(24).keys()];
+    const series = codes.map((c, i) => ({ name: c, color: '--c' + (i + 1), type: 'line', values: xs.map(h => acc[c][h].gen ? M.js(acc[c][h]) : null) }));
+    const hl = h => (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
+    charts.cd.set({ x: xs, series, xTicks: [0, 3, 6, 9, 12, 15, 18, 21].map(h => ({ x: h, label: hl(h) })),
+      yFmt: M.axis, vFmt: M.fmt, xFmt: h => `${hl(h)} to ${hl((h + 1) % 24)}`, yMin: 0, yMax: S.metric === 'intensity' ? undefined : 1 });
+    tableFrom('cd', ['Hour', ...codes], xs.map(h => [hl(h), ...series.map(s => s.values[h] == null ? '' : S.metric === 'intensity' ? Math.round(s.values[h]) : (s.values[h] * 100).toFixed(1) + '%')]));
+  } catch (err) { fail(charts.cd, err); }
+}
+
+async function renderQuality() {
+  const my = ++token;
+  const r = RESP[S.ba];
+  $('#q-ba-title').textContent = `${S.ba} · ${r?.name || ''}`;
+  $('#q-factors').innerHTML = `<thead><tr><th>Fuel code</th><th>Counted as</th><th class="num">g CO2e/kWh</th><th>Source</th></tr></thead><tbody>${factors.map(f => `<tr><td><span class="code">${esc(f.fueltype)}</span> ${esc(f.name)}</td><td>${f.is_generation ? esc(CAT_BY_KEY[CODE_CAT[f.fueltype]]?.name || 'Other') : 'Storage'}</td><td class="num">${f.is_generation ? N0.format(f.g_co2e_per_kwh) : '–'}</td><td style="color:var(--text-2)">${esc(f.source)}</td></tr>`).join('')}</tbody>`;
+  // global checks
+  const ST = { pass: ['Pass', '--good', '✓'], info: ['Info', '--accent', 'i'], warn: ['Warning', '--warning', '!'], fail: ['Fail', '--critical', '×'] };
+  const NAMES = { coverage: 'Coverage', duplicate_fuel_rows: 'Duplicate fuel rows', duplicate_region_rows: 'Duplicate demand rows', unmapped_fuel_codes: 'Fuel codes without a factor', missing_hours: 'Missing hours', null_values: 'Empty values', negative_generation: 'Negative generation', fuel_sum_vs_net_generation: 'Fuel total vs net generation', demand_anomalies: 'Demand spikes and zeros', stale_balancing_authorities: 'Grids that stopped reporting' };
+  if (quality) {
+    $('#q-note').textContent = `From the last full build, ${fmtDay(Date.parse(quality.generated_at))}`;
+    $('#q-grid').innerHTML = quality.checks.map(c => {
+      const [lbl, col, ic] = ST[c.severity] || ST.info;
+      const ex = c.examples || [];
+      const cols = ex.length ? Object.keys(ex[0]) : [];
+      return `<div class="qcard"><span class="status"><i style="background:${css(col)}">${ic}</i>${lbl}</span>
+        <h3>${esc(NAMES[c.check] || c.check)}</h3><p>${esc(c.summary)}</p>
+        ${ex.length && c.check !== 'coverage' && c.severity !== 'pass' ? `<details><summary>${ex.length} example${ex.length > 1 ? 's' : ''}</summary><div style="overflow:auto"><table><thead><tr>${cols.map(k => `<th>${esc(k.replace(/_/g, ' '))}</th>`).join('')}</tr></thead><tbody>${ex.map(row => `<tr>${cols.map(k => `<td>${esc(typeof row[k] === 'number' ? (Number.isInteger(row[k]) ? N0.format(row[k]) : N2.format(row[k])) : Array.isArray(row[k]) ? row[k].join(', ') : row[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}
+      </div>`;
+    }).join('');
+  } else $('#q-grid').innerHTML = '<p class="prose">The quality report is unavailable right now.</p>';
+  // this grid
+  $('#q-tiles').innerHTML = '<div class="tile" style="grid-column:1/-1"><div class="sub">Counting…</div></div>';
+  try {
+    const ba = safeCode(S.ba), years = manifest.years;
+    const [h] = await q(`SELECT count(*)::INTEGER AS n, count(*) FILTER (WHERE mix_mismatch)::INTEGER AS mm, epoch_ms(min(ts_utc))::DOUBLE AS t0, epoch_ms(max(ts_utc))::DOUBLE AS t1 FROM ${src('hourly', Math.min(...years), Math.max(...years))} WHERE respondent = '${ba}'`);
+    const [d] = await q(`SELECT count(*) FILTER (WHERE demand_flagged)::INTEGER AS df, count(demand)::INTEGER AS dn FROM ${src('region', Math.min(...years), Math.max(...years))} WHERE respondent = '${ba}'`);
+    if (my !== token) return;
+    if (!h.n) { $('#q-tiles').innerHTML = '<div class="tile" style="grid-column:1/-1"><div class="sub">No generation data for this grid.</div></div>'; return; }
+    const expected = Math.round((h.t1 - h.t0) / 3600e3) + 1, missing = expected - h.n;
+    $('#q-tiles').innerHTML = `
+      <div class="tile"><div class="label">Hours on record</div><div class="value">${N0.format(h.n)}</div><div class="sub">${esc(fmtDay(h.t0))} to ${esc(fmtDay(h.t1))}</div></div>
+      <div class="tile"><div class="label">Missing hours</div><div class="value">${N0.format(missing)}</div><div class="sub">${pct(missing / expected, 2)} of the span, left as gaps</div></div>
+      <div class="tile"><div class="label">Fuel total mismatches</div><div class="value">${N0.format(h.mm)}</div><div class="sub">Hours where fuels and reported net generation differ by over 5%</div></div>
+      <div class="tile"><div class="label">Demand flagged</div><div class="value">${N0.format(d.df)}</div><div class="sub">Zero, negative or over 3x the median, hidden from charts</div></div>`;
+  } catch (err) { $('#q-tiles').innerHTML = `<div class="tile" style="grid-column:1/-1"><div class="sub err">${esc(err.message)}</div></div>`; }
+}
+
+function fail(chart, err) {
+  console.error(err);
+  chart.clear('Could not load this chart. ' + (err?.message || ''));
+}
+
+// ---------------------------------------------------------------- shell
+function baOptions(filter = () => true) {
+  const regions = respondents.filter(r => r.kind === 'region' && filter(r.code));
+  const bas = respondents.filter(r => r.kind === 'ba' && filter(r.code)).sort((a, b) => (b.active - a.active) || a.code.localeCompare(b.code));
+  const opt = r => `<option value="${esc(r.code)}"${r.code === S.ba ? ' selected' : ''}>${esc(r.code)} · ${esc(r.name)}${r.active ? '' : ' (no longer reporting)'}</option>`;
+  return `<optgroup label="Regions">${regions.map(opt).join('')}</optgroup><optgroup label="Balancing authorities">${bas.map(opt).join('')}</optgroup>`;
+}
+function renderFresh() {
+  const tz = tzOf(S.ba);
+  const recentNote = recent ? '' : ' Recent hours are unavailable right now, so this may be up to a week behind.';
+  $('#fresh').innerHTML = `Data through <b>${esc(fmtHour(latestMs, tz))}</b>. EIA publishes about a day behind; this site checks for new hours every hour.${recentNote}`;
+}
+function setView(v) {
+  if (!['overview', 'mix', 'carbon', 'compare', 'quality'].includes(v)) v = 'overview';
+  S.view = v;
+  for (const b of $$('nav.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === v));
+  for (const s of $$('section.view')) s.classList.toggle('on', s.id === 'v-' + v);
+  render();
+}
+function render() {
+  writeHash();
+  $('#ba').value = S.ba;
+  $('#tz').value = S.tz;
+  renderFresh();
+  for (const seg of $$('.seg.range')) seg.innerHTML = RANGES.map(r => `<button data-r="${r[0]}" aria-pressed="${r[0] === S.range}">${r[1]}</button>`).join('');
+  for (const b of $$('#mix-mode button')) b.setAttribute('aria-pressed', String(b.dataset.m === S.mode));
+  ({ overview: renderOverview, mix: renderMix, carbon: renderCarbon, compare: renderCompare, quality: renderQuality })[S.view]();
+}
+
+function wire() {
+  $('#ba').addEventListener('change', e => { S.ba = e.target.value; render(); });
+  $('#tz').addEventListener('change', e => { S.tz = e.target.value; render(); });
+  for (const b of $$('nav.tabs button')) b.addEventListener('click', () => setView(b.dataset.view));
+  document.addEventListener('click', e => {
+    const r = e.target.closest('.seg.range button'); if (r) { S.range = r.dataset.r; render(); return; }
+    const m = e.target.closest('#mix-mode button'); if (m) { S.mode = m.dataset.m; render(); return; }
+    const k = e.target.closest('#grid-kind button'); if (k) { S.gridKind = k.dataset.k; for (const b of $$('#grid-kind button')) b.setAttribute('aria-pressed', String(b === k)); renderGridTable(); return; }
+    const th = e.target.closest('#grid-table th.sort'); if (th) { const key = th.dataset.k; gridSort = gridSort.k === key ? { k: key, dir: -gridSort.dir } : { k: key, dir: key === 'clean' || key === 'tot' ? -1 : 1 }; renderGridTable(); return; }
+    const tr = e.target.closest('#grid-table tr.pick'); if (tr) { S.ba = tr.dataset.code; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const rm = e.target.closest('[data-rm]'); if (rm) { S.cmp = S.cmp.filter(c => c !== rm.dataset.rm); render(); return; }
+    const tb = e.target.closest('[data-table]'); if (tb) { const el = $(`#${tb.dataset.table}-table`); el.classList.toggle('on'); if (el.classList.contains('on')) renderTable(tb.dataset.table); tb.textContent = el.classList.contains('on') ? 'Hide table' : 'Table'; return; }
+    const cs = e.target.closest('[data-csv]'); if (cs) { downloadCsv(cs.dataset.csv); return; }
+  });
+  $('#cmp-add').addEventListener('change', e => { if (e.target.value && S.cmp.length < 4) { S.cmp.push(e.target.value); render(); } });
+  $('#cmp-metric').addEventListener('change', e => { S.metric = e.target.value; render(); });
+  $('#cmp-year-sel').addEventListener('change', e => { S.cmpYear = +e.target.value; render(); });
+  $('#heat-year').addEventListener('change', e => { S.heatYear = +e.target.value; writeHash(); charts.heat.message('Loading…'); renderHeat(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+  addEventListener('hashchange', () => { readHash(); if (!RESP[S.ba]) S.ba = 'US48'; setView(S.view); });
+}
+
+async function getJson(name, optional) {
+  try {
+    const r = await fetch(`${DATA_URL}/${name}`, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+    return await r.json();
+  } catch (e) { if (optional) { console.warn(e); return null; } throw e; }
+}
+
+async function main() {
+  charts.ov = new XYChart($('#ov-chart'), { height: 300 });
+  charts.mix = new XYChart($('#mix-chart'), { height: 380 });
+  charts.ci = new XYChart($('#ci-chart'), { height: 280 });
+  charts.heat = new HeatChart($('#heat-chart'), { height: 300, pad: { l: 56 } });
+  charts.year = new BarChart($('#year-chart'), { height: 220, pad: { t: 22 } });
+  charts.cy = new XYChart($('#cmp-year'), { height: 280 });
+  charts.cd = new XYChart($('#cmp-day'), { height: 280 });
+  for (const c of Object.values(charts)) c.message('Loading…');
+  if (DATA_URL.includes('REPLACE_ME')) { $('#fresh').innerHTML = '<span class="err">Set DATA_URL near the top of the script to your R2 bucket\'s public URL.</span>'; return; }
+  try {
+    [manifest, respondents, factors] = await Promise.all([getJson('manifest.json'), getJson('respondents.json'), getJson('factors.json')]);
+  } catch (e) { $('#fresh').innerHTML = `<span class="err">Couldn't load the data (${esc(e.message)}).</span>`; return; }
+  [quality, recent] = await Promise.all([getJson('quality.json', true), getJson('recent.json', true)]);
+  RESP = Object.fromEntries(respondents.map(r => [r.code, r]));
+  for (const f of factors) {
+    if (!f.is_generation) STORAGE.add(f.fueltype);
+    CODE_CAT[f.fueltype] = CATS.find(c => c.codes.includes(f.fueltype))?.key || 'other';
+  }
+  latestMs = Date.parse(manifest.latest_hour);
+  if (recent) {
+    recentStartMs = Date.parse(recent.start);
+    latestMs = Math.max(latestMs, recentStartMs + (recent.hours - 1) * 3600e3);
+  }
+  readHash();
+  if (!RESP[S.ba]) S.ba = RESP.US48 ? 'US48' : respondents[0].code;
+  $('#ba').innerHTML = baOptions();
+  wire();
+  db().catch(e => console.error(e));   // start DuckDB while the first view draws
+  setView(S.view);
+}
+main();
+</script>
+</body>
+</html>

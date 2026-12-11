@@ -4,7 +4,7 @@
 
 Where America's electricity comes from, hour by hour. Every balancing authority on the US grid, what it burned or harnessed each hour since 2019, and how much carbon that put in the air, from the U.S. Energy Information Administration's hourly grid data.
 
-**Live site:** https://grid-mix-live.pages.dev (front end in progress)
+**Live site:** https://grid-mix-live.pages.dev
 
 ## What it does
 
@@ -47,7 +47,7 @@ Intensity is generation weighted, using IPCC AR5 lifecycle medians in [`emission
 ## Repo layout
 
 ```
-app/index.html                 the whole front end (coming next)
+app/index.html                 the whole front end, one file, no build step
 docs/architecture.svg          the diagram above
 pipeline/backfill.py           EIA API -> data/raw, one Parquet file per month
 pipeline/checks.py             data quality report -> data/quality/report.json
@@ -87,10 +87,18 @@ python backfill.py         # full history, a few hours, resumable
 
 For the hourly refresh, add the same four values as repository secrets (`gh secret set -f pipeline/.env`).
 
+To preview the site, set `DATA_URL` near the top of `app/index.html` to the bucket's public URL, then:
+
+```bash
+cd app && python3 -m http.server 8000     # http://localhost:8000
+```
+
+Adding `?data=<url>` to the page address points it at a different bucket without editing the file.
+
 ## Roadmap
 
 1. **Pipeline** (done): backfill, checks, yearly Parquet, R2, hourly refresh
-2. **Front end**: fuel mix, carbon intensity, BA picker, data quality page
+2. **Front end** (done): overview, fuel mix, carbon intensity with a year heatmap, compare, data quality page
 3. **Compare**: BAs and regions side by side, daily and seasonal patterns, year over year
 4. **Map**: balancing authority boundaries colored by intensity or fuel mix
 5. **Flows**: interchange between grids, and consumption based intensity that follows imports
