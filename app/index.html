@@ -1510,8 +1510,13 @@ function baOptions(filter = () => true) {
 }
 function renderFresh() {
   const tz = tzOf(S.ba);
-  const recentNote = recent ? '' : ' Recent hours are unavailable right now, so this may be up to a week behind.';
-  $('#fresh').innerHTML = `Data through <b>${esc(fmtHour(latestMs, tz))}</b>. EIA publishes about a day behind; this site checks for new hours every hour.${recentNote}`;
+  let checked = '';
+  if (recent?.generated_at) {
+    const t = Date.parse(recent.generated_at), hrs = (Date.now() - t) / 3600e3;
+    checked = ` Last checked <b>${esc(dtf(tz, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(t))} ${esc(tzAbbr(t, tz))}</b>.`;
+    if (hrs > 3) checked += ` <span class="err">The hourly check is ${Math.round(hrs)} hours overdue, so newer data may be waiting.</span>`;
+  } else checked = ' <span class="err">Recent hours are unavailable right now, so this may be up to a week behind.</span>';
+  $('#fresh').innerHTML = `Generation through <b>${esc(fmtHour(latestMs, tz))}</b>. Grid operators send EIA their generation data about once a day, so this jumps forward roughly daily, not hourly.${checked}`;
 }
 function setView(v) {
   if (!['overview', 'map', 'mix', 'carbon', 'compare', 'quality'].includes(v)) v = 'overview';
