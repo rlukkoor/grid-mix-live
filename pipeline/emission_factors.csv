@@ -1,0 +1,17 @@
+fueltype,name,category,g_co2e_per_kwh,is_generation,source
+COL,Coal,fossil,820,1,IPCC AR5 lifecycle median
+NG,Natural gas,fossil,490,1,IPCC AR5 lifecycle median (combined cycle)
+OIL,Petroleum,fossil,650,1,Assumption (not in IPCC AR5)
+NUC,Nuclear,nuclear,12,1,IPCC AR5 lifecycle median
+WAT,Hydro,renewable,24,1,IPCC AR5 lifecycle median
+SUN,Solar,renewable,48,1,IPCC AR5 lifecycle median (utility PV)
+WND,Wind,renewable,11,1,IPCC AR5 lifecycle median (onshore)
+GEO,Geothermal,renewable,38,1,IPCC AR5 lifecycle median
+OTH,Other,other,700,1,Assumption (mixed thermal)
+UNK,Unknown,other,700,1,Assumption (mixed thermal)
+SNB,Solar with battery,renewable,48,1,Assumption (treated as solar)
+WNB,Wind with battery,renewable,11,1,Assumption (treated as wind)
+BAT,Battery storage,storage,0,0,Storage shifts energy and goes negative while charging
+PS,Pumped storage,storage,0,0,Storage shifts energy and goes negative while pumping
+OES,Other energy storage,storage,0,0,Storage shifts energy
+UES,Unknown energy storage,storage,0,0,Storage shifts energy
