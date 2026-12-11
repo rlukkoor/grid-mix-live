@@ -11,7 +11,9 @@ Where America's electricity comes from, hour by hour. Every balancing authority 
 
 * Hourly generation by fuel (coal, gas, nuclear, hydro, wind, solar, storage and more) for 69 balancing authorities and 14 regions, from January 2019 to the latest hour EIA has published.
 * Carbon intensity for every hour, in grams of CO2e per kWh, from lifecycle emission factors.
-* Demand, the day ahead demand forecast and interchange with neighboring grids.
+* Power flowing between neighboring grids every hour, and consumption based carbon intensity: what each grid's customers actually use once imports are traced back to where they were made.
+* A map of balancing authorities colored by either intensity, low carbon share or net imports, with arrows for the flows between them, playable hour by hour over the last week.
+* Demand and the day ahead demand forecast.
 * A public data quality page: every gap, spike and mismatch the checks found, shown openly and never hidden.
 * Refreshes every hour. EIA publishes with about a day's delay, so "live" means the newest hours EIA has released.
 
@@ -21,8 +23,8 @@ Where America's electricity comes from, hour by hour. Every balancing authority 
 
 Two pipelines feed one bucket, and the browser does the rest:
 
-1. **History.** Every Monday a GitHub Action (`weekly.yml`) downloads the raw monthly files from R2, and `backfill.py` refetches the last two months from the EIA API (EIA revises recent data) and adds any new month. `checks.py` tests it, and `build_parquet.py` cleans it, precomputes each hour's carbon intensity and fuel shares, and writes one file per year. `upload.py` sends only the files that changed to R2, with `manifest.json` last so the site never sees a half finished upload.
-2. **Recent hours.** A GitHub Action runs `recent.py` every hour. It fetches everything newer than the last build, applies the same cleaning and carbon math, and publishes a small gzipped `recent.json`.
+1. **History.** Every Monday a GitHub Action (`weekly.yml`) downloads the raw monthly files from R2, and `backfill.py` refetches the last two months from the EIA API (EIA revises recent data) and adds any new month. `checks.py` tests it, and `build_parquet.py` cleans it, precomputes each hour's carbon intensity and fuel shares, traces power between grids (`flows.py`), and writes one file per year. `boundaries.py` adds the map shapes. `upload.py` sends only the files that changed to R2, with `manifest.json` last so the site never sees a half finished upload.
+2. **Recent hours.** A GitHub Action runs `recent.py` every hour. It fetches everything newer than the last build, applies the same cleaning, carbon math and flow tracing, and publishes a small gzipped `recent.json`.
 3. **In the browser.** DuckDB WASM reads the yearly Parquet files straight from R2 with HTTP range requests. Every file is sorted by balancing authority and then hour, in small row groups, so looking at one grid downloads only that grid's rows. `recent.json` fills in the newest hours and wins wherever the two overlap.
 
 There is no server. The site is one static `index.html`, the data is files on R2, and both pipelines run on GitHub Actions, so nothing needs to be run by hand. The weekly job also re-enables both schedules, so GitHub doesn't pause them when the repo goes quiet.
@@ -43,7 +45,17 @@ EIA-930 is self reported by each grid operator, and it has quirks. The pipeline 
 
 ### Carbon intensity
 
-Intensity is generation weighted, using IPCC AR5 lifecycle medians in [`emission_factors.csv`](pipeline/emission_factors.csv): coal 820, gas 490, oil 650, solar 48, geothermal 38, hydro 24, nuclear 12 and wind 11 g CO2e/kWh. Oil and "other" aren't in the IPCC table and use stated assumptions. Storage (batteries, pumped hydro) moves energy around without making it, so it's left out of intensity and shares and reported on its own. Intensity is for generation inside each BA; imports and exports aren't traced yet.
+Intensity is generation weighted, using IPCC AR5 lifecycle medians in [`emission_factors.csv`](pipeline/emission_factors.csv): coal 820, gas 490, oil 650, solar 48, geothermal 38, hydro 24, nuclear 12 and wind 11 g CO2e/kWh. Oil and "other" aren't in the IPCC table and use stated assumptions. Storage (batteries, pumped hydro) moves energy around without making it, so it's left out of intensity and shares and reported on its own. That's the intensity of what each BA generates.
+
+### Tracing imports
+
+EIA-930 reports the metered flow between every pair of neighboring BAs each hour. The two sides of a tie line don't always agree, so the build averages them. Then, hour by hour, it solves for the intensity of what each BA consumes: its own generation mixed with its imports, where each import carries the consumed intensity of the BA it came from. That traces power through any number of grids back to where it was generated, one small linear system per hour (see [`flows.py`](pipeline/flows.py)).
+
+Canadian and Mexican grids report no generation to EIA, so their power is given the US average intensity for that hour, which is how EIA treats imports. For mostly hydro Quebec and Manitoba that overstates the emissions. Flows are published about two days after the fact, a day later than generation.
+
+### Map shapes
+
+Boundaries come from HIFLD Control Areas (US DHS and Oak Ridge National Laboratory, public domain), through the NASA Center for Climate Simulation's mirror of HIFLD Open. They're approximate: control areas overlap in places and leave gaps in others. HIFLD names each area but doesn't use EIA codes, so `boundaries.py` matches names automatically and writes every match with its score to `boundaries_report.json`. Any match can be pinned or blocked in [`ba_boundaries.csv`](pipeline/ba_boundaries.csv).
 
 ## Repo layout
 
@@ -55,6 +67,9 @@ pipeline/checks.py             data quality report -> data/quality/report.json
 pipeline/build_parquet.py      data/raw -> data/publish (yearly Parquet + JSON)
 pipeline/upload.py             data/publish -> R2, changed files only
 pipeline/recent.py             newest hours -> recent.json on R2
+pipeline/flows.py              pair flows and consumption based intensity
+pipeline/boundaries.py         HIFLD shapes matched to EIA codes -> boundaries.json
+pipeline/ba_boundaries.csv     manual shape matches, when the automatic ones miss
 pipeline/sync_raw.py           keeps data/raw in step with raw/ on R2
 pipeline/refresh.sh            the weekly build, run by hand
 pipeline/emission_factors.csv  fuel codes, categories and CO2e factors
@@ -103,11 +118,13 @@ Adding `?data=<url>` to the page address points it at a different bucket without
 
 1. **Pipeline** (done): backfill, checks, yearly Parquet, R2, hourly and weekly refresh
 2. **Front end** (done): overview, fuel mix, carbon intensity with a year heatmap, compare, data quality page
-3. **Compare**: BAs and regions side by side, daily and seasonal patterns, year over year
-4. **Map**: balancing authority boundaries colored by intensity or fuel mix
-5. **Flows**: interchange between grids, and consumption based intensity that follows imports
+3. **Flows** (done): interchange between grids, consumption based intensity that follows imports
+4. **Map** (done): balancing authority shapes colored by intensity, low carbon share or net imports, with flow arrows
+5. **Next**: marginal emissions (which plants respond when demand rises), and longer map playback
 
 ## Data and credits
 
 * U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), through the EIA Open Data API v2. EIA data is in the public domain.
 * Lifecycle emission factors: IPCC AR5 Working Group III, Annex III (Schlömer et al. 2014), median values.
+* Balancing authority shapes: HIFLD Control Areas (US Department of Homeland Security, Oak Ridge National Laboratory), via the NASA Center for Climate Simulation's HIFLD Open mirror. Public domain.
+* State outlines: us-atlas (US Census Bureau cartographic boundaries).

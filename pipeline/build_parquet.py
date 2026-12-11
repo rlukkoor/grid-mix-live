@@ -7,7 +7,8 @@ Output in data/publish/ (this whole folder is what gets uploaded):
                          interchange, demand_flagged
   hourly/YYYY.parquet    respondent, ts_utc, gen_mwh, storage_mwh, co2e_tonnes,
                          intensity_g_per_kwh, fossil_share, nuclear_share, renewable_share,
-                         other_share, mix_mismatch
+                         other_share, mix_mismatch, consumed_g_per_kwh, import_mwh, export_mwh
+  flows/YYYY.parquet     ts_utc, from_ba, to_ba, mwh: net power between each pair of neighbors
   respondents.json       code, name, kind (ba or region), first and last hour, active, fuels
   factors.json           emission_factors.csv as JSON
   quality.json           copy of data/quality/report.json
@@ -24,6 +25,8 @@ Cleaning rules (raw values stay in data/raw):
   demand         set to null and flagged when zero, negative, or over 3x the BA median
   mismatches     hours where the fuel total and reported net generation differ by over 5%
                  get mix_mismatch = true
+  interchange    the two sides of each tie line are averaged; consumed intensity is traced
+                 through the network each hour (see flows.py)
 
 Examples
   python build_parquet.py
@@ -37,6 +40,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import duckdb
+
+from flows import pair_flows, trace
 
 HERE = Path(__file__).resolve().parent
 ROW_GROUP = 50_000
@@ -58,7 +63,7 @@ def main():
             sys.exit(f"No Parquet files in {raw / d}. Run backfill.py first.")
     if out.exists():
         shutil.rmtree(out)
-    for d in ("fuel", "region", "hourly"):
+    for d in ("fuel", "region", "hourly", "flows"):
         (out / d).mkdir(parents=True)
 
     con = duckdb.connect()
@@ -142,6 +147,35 @@ def main():
                         false) AS mix_mismatch
         FROM h LEFT JOIN region r USING (respondent, ts_utc)""")
 
+    flows_latest = None
+    if any((raw / "interchange").glob("*.parquet")):
+        print("Tracing power flows between grids ...")
+        ix = con.execute(f"""
+            SELECT strptime(period, '%Y-%m-%dT%H') AS ts, fromba, toba, TRY_CAST(value AS DOUBLE) AS mwh
+            FROM read_parquet('{raw}/interchange/*.parquet', union_by_name = true)""").df()
+        flows = pair_flows(ix)
+        del ix
+        h = con.execute(f"""
+            SELECT respondent, ts_utc AS ts, gen_mwh::DOUBLE AS gen_mwh, intensity_g_per_kwh::DOUBLE AS intensity
+            FROM hourly WHERE respondent NOT IN ({regions})""").df()
+        us = con.execute("SELECT ts_utc AS ts, intensity_g_per_kwh::DOUBLE AS g FROM hourly WHERE respondent = 'US48'").df()
+        tr = trace(h, flows, us.set_index("ts")["g"])
+        print(f"  {len(flows):,} pair flows, {tr['consumed_g_per_kwh'].notna().sum():,} grid hours traced")
+        con.register("flows_df", flows)
+        con.register("trace_df", tr)
+        con.execute("CREATE TABLE flows AS SELECT ts::TIMESTAMP AS ts_utc, from_ba, to_ba, CAST(mwh AS FLOAT) AS mwh FROM flows_df")
+        flows_latest = con.execute("SELECT max(ts_utc) FROM flows").fetchone()[0]
+        trace_sql = "LEFT JOIN trace_df t ON t.respondent = h.respondent AND t.ts::TIMESTAMP = h.ts_utc"
+        cols = "CAST(t.consumed_g_per_kwh AS FLOAT), CAST(t.import_mwh AS FLOAT), CAST(t.export_mwh AS FLOAT)"
+    else:
+        con.execute("CREATE TABLE flows (ts_utc TIMESTAMP, from_ba VARCHAR, to_ba VARCHAR, mwh FLOAT)")
+        trace_sql, cols = "", "CAST(NULL AS FLOAT), CAST(NULL AS FLOAT), CAST(NULL AS FLOAT)"
+    c = cols.split(", ")
+    con.execute(f"""
+        CREATE OR REPLACE TABLE hourly AS
+        SELECT h.*, {c[0]} AS consumed_g_per_kwh, {c[1]} AS import_mwh, {c[2]} AS export_mwh
+        FROM hourly h {trace_sql}""")
+
     years = [r[0] for r in con.execute(
         "SELECT DISTINCT year(ts_utc) FROM fuel UNION SELECT DISTINCT year(ts_utc) FROM region ORDER BY 1"
     ).fetchall()]
@@ -154,9 +188,10 @@ def main():
                             CAST(interchange AS FLOAT) AS interchange,
                             demand_flagged FROM region""",
         "hourly": "SELECT * FROM hourly",
+        "flows": "SELECT ts_utc, from_ba, to_ba, mwh FROM flows",
     }
     order = {"fuel": "respondent, ts_utc, fueltype", "region": "respondent, ts_utc",
-             "hourly": "respondent, ts_utc"}
+             "hourly": "respondent, ts_utc", "flows": "ts_utc, from_ba, to_ba"}
     files = {}
     for name, sel in selects.items():
         files[name] = []
@@ -214,6 +249,7 @@ def main():
     manifest = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "latest_hour": latest.strftime("%Y-%m-%dT%H:00Z"),
+        "flows_latest_hour": flows_latest.strftime("%Y-%m-%dT%H:00Z") if flows_latest else None,
         "years": years,
         "files": files,
         "respondents": len(respondents),

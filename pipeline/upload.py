@@ -16,7 +16,7 @@ from pathlib import Path
 import r2
 
 HERE = Path(__file__).resolve().parent
-JSON_ORDER = ["factors.json", "respondents.json", "quality.json", "manifest.json"]
+JSON_ORDER = ["factors.json", "respondents.json", "quality.json", "boundaries.json", "boundaries_report.json", "manifest.json"]
 
 
 def main():

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 300     # the first run after adding a dataset backfills its whole history
     env:
       EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -33,15 +33,20 @@ jobs:
       - run: pip install -r pipeline/requirements.txt
 
       - name: Download the raw months
+        id: pull
         run: python pipeline/sync_raw.py pull
       - name: Fetch new and revised months from EIA
+        timeout-minutes: 240   # stops here, not mid-job, so the next step still saves progress
         run: python pipeline/backfill.py
-      - name: Save the raw months back
+      - name: Save the raw months back (even if the fetch stopped partway, so a rerun resumes)
+        if: always() && steps.pull.outcome == 'success'
         run: python pipeline/sync_raw.py push
       - name: Check the data (stops here if anything fails)
         run: python pipeline/checks.py --strict
       - name: Build
         run: python pipeline/build_parquet.py
+      - name: Map shapes
+        run: python pipeline/boundaries.py
       - name: Upload
         run: python pipeline/upload.py
       - name: Refresh recent hours

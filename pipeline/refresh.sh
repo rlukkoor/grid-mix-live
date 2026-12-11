@@ -10,5 +10,6 @@ python backfill.py
 python sync_raw.py push
 python checks.py --strict
 python build_parquet.py
+python boundaries.py
 python upload.py
 python recent.py

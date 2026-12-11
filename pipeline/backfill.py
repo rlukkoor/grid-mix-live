@@ -5,6 +5,8 @@ Datasets
   fuel    electricity/rto/fuel-type-data   net generation by fuel type, per balancing authority
   region  electricity/rto/region-data      demand (D), demand forecast (DF), net generation (NG),
                                            total interchange (TI), per balancing authority
+  interchange  electricity/rto/interchange-data   metered flow between each pair of neighboring
+                                           BAs; positive means fromba sends power to toba
 
 Output
   data/raw/<dataset>/YYYY-MM.parquet        full runs (all balancing authorities)
@@ -34,6 +36,7 @@ PAGE = 5000  # EIA's per request row limit
 DATASETS = {
     "fuel": {"route": "fuel-type-data", "keys": ["respondent", "fueltype"]},
     "region": {"route": "region-data", "keys": ["respondent", "type"]},
+    "interchange": {"route": "interchange-data", "keys": ["fromba", "toba"]},
 }
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -94,8 +97,9 @@ def params_for(ds, start, end, offset, respondents, key):
     # A fully deterministic sort keeps offset paging stable.
     for i, col in enumerate(["period"] + DATASETS[ds]["keys"]):
         p += [(f"sort[{i}][column]", col), (f"sort[{i}][direction]", "asc")]
+    facet = DATASETS[ds]["keys"][0]   # respondent, or fromba for interchange
     for r in respondents or []:
-        p.append(("facets[respondent][]", r))
+        p.append((f"facets[{facet}][]", r))
     return p
 
 
@@ -146,7 +150,7 @@ def list_fuels(session, key):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dataset", choices=["fuel", "region", "all"], default="all")
+    ap.add_argument("--dataset", choices=list(DATASETS) + ["all"], default="all")
     ap.add_argument("--start", default="2019-01", help="YYYY-MM (the API's hourly data begins January 2019)")
     ap.add_argument("--end", default=None, help="YYYY-MM, defaults to the current month")
     ap.add_argument("--respondent", nargs="*", help="limit to these balancing authorities (writes to data/sample)")
@@ -184,7 +188,7 @@ def main():
             tmp = out.with_suffix(".tmp")
             df.to_parquet(tmp, index=False)
             tmp.replace(out)
-            print(f"{len(df):,} rows, {df['respondent'].nunique()} BAs, {time.time() - t0:.0f}s")
+            print(f"{len(df):,} rows, {df[DATASETS[ds]['keys'][0]].nunique()} BAs, {time.time() - t0:.0f}s")
 
 
 if __name__ == "__main__":

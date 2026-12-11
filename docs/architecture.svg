@@ -30,16 +30,23 @@
   <text class="lane" x="54" y="517" fill="#1a7f37">Recent hours, hourly</text>
 
   <!-- ===== history lane ===== -->
-  <rect class="box" x="40" y="104" width="230" height="214" rx="10"/>
+  <rect class="box" x="40" y="104" width="230" height="232" rx="10"/>
   <text class="t" x="56" y="130">EIA Open Data API v2</text>
   <text class="s" x="56" y="150">Hourly Electric Grid Monitor</text>
   <text class="s" x="56" y="167">(Form EIA-930)</text>
   <text class="m" x="56" y="193">electricity/rto/</text>
   <text class="m" x="56" y="211">  fuel-type-data</text>
   <text class="m" x="56" y="229">  region-data</text>
-  <text class="s" x="56" y="255">69 balancing authorities and</text>
-  <text class="s" x="56" y="272">14 regions, hourly UTC since 2019</text>
-  <text class="s" x="56" y="296">Published about a day behind</text>
+  <text class="m" x="56" y="247">  interchange-data</text>
+  <text class="s" x="56" y="273">69 balancing authorities and</text>
+  <text class="s" x="56" y="290">14 regions, hourly UTC since 2019</text>
+  <text class="s" x="56" y="314">About a day behind (flows: two)</text>
+  <rect class="box" x="40" y="356" width="230" height="120" rx="10"/>
+  <text class="t" x="56" y="382">HIFLD Control Areas</text>
+  <text class="s" x="56" y="402">NASA mirror of HIFLD Open</text>
+  <text class="s" x="56" y="426">Approximate balancing authority</text>
+  <text class="s" x="56" y="443">shapes, public domain</text>
+  <text class="m" x="56" y="465">boundaries.py</text>
 
   <rect class="box" x="320" y="104" width="260" height="96" rx="10"/>
   <text class="t" x="336" y="130">pipeline/backfill.py</text>
@@ -55,30 +62,30 @@
 
   <rect class="box" x="320" y="336" width="260" height="140" rx="10"/>
   <text class="t" x="336" y="362">pipeline/build_parquet.py</text>
-  <text class="s" x="336" y="384">Cleans, flags and precomputes</text>
-  <text class="s" x="336" y="401">carbon intensity and fuel shares</text>
-  <text class="s" x="336" y="425">One file per year, sorted by BA</text>
-  <text class="s" x="336" y="442">then hour, so a browser can read</text>
-  <text class="s" x="336" y="459">one BA without the rest</text>
+  <text class="s" x="336" y="384">Cleans, flags, precomputes intensity</text>
+  <text class="s" x="336" y="401">and fuel shares, and traces power</text>
+  <text class="s" x="336" y="418">between grids (flows.py)</text>
+  <text class="s" x="336" y="442">One file per year, sorted by BA</text>
+  <text class="s" x="336" y="459">then hour; boundaries.py adds shapes</text>
 
-  <rect class="box" x="640" y="104" width="270" height="264" rx="10" stroke="#f38020" stroke-width="1.6"/>
+  <rect class="box" x="640" y="104" width="270" height="296" rx="10" stroke="#f38020" stroke-width="1.6"/>
   <text class="t" x="656" y="130">R2 bucket: gridmix</text>
   <text class="m" x="656" y="156">manifest.json</text>
   <text class="m" x="656" y="174">hourly/YYYY.parquet  mix, CO2e</text>
   <text class="m" x="656" y="192">fuel/YYYY.parquet    by fuel</text>
   <text class="m" x="656" y="210">region/YYYY.parquet  demand</text>
-  <text class="m" x="656" y="228">respondents.json</text>
-  <text class="m" x="656" y="246">factors.json</text>
-  <text class="m" x="656" y="264">quality.json</text>
+  <text class="m" x="656" y="228">flows/YYYY.parquet   between grids</text>
+  <text class="m" x="656" y="246">boundaries.json      map shapes</text>
+  <text class="m" x="656" y="264">respondents, factors, quality</text>
   <text class="m" x="656" y="290">recent.json          gzipped</text>
   <text class="m" x="656" y="308">raw/                 monthly pulls</text>
   <text class="s" x="656" y="334">Public r2.dev URL, CORS exposes</text>
   <text class="s" x="656" y="351">Content-Range</text>
 
-  <rect class="box" x="640" y="388" width="270" height="88" rx="10" stroke="#f38020" stroke-width="1.6"/>
-  <text class="t" x="656" y="414">Pages: grid-mix-live</text>
-  <text class="m" x="656" y="438">app/index.html</text>
-  <text class="s" x="656" y="460">Static. Deployed with deploy.sh</text>
+  <rect class="box" x="640" y="418" width="270" height="88" rx="10" stroke="#f38020" stroke-width="1.6"/>
+  <text class="t" x="656" y="444">Pages: grid-mix-live</text>
+  <text class="m" x="656" y="468">app/index.html</text>
+  <text class="s" x="656" y="490">Static. Deployed with deploy.sh</text>
 
   <rect class="box" x="970" y="104" width="230" height="602" rx="10" stroke="#1757ac" stroke-width="1.8"/>
   <text class="t" x="986" y="130">Grid Mix Live</text>
@@ -90,22 +97,23 @@
   <text class="s" x="986" y="251">recent.json fills in the newest</text>
   <text class="s" x="986" y="268">hours and wins where they</text>
   <text class="s" x="986" y="285">overlap.</text>
-  <text class="t" x="986" y="322" style="font-size:13.5px">Fuel mix</text>
-  <text class="s" x="986" y="342">Hourly generation by fuel for</text>
-  <text class="s" x="986" y="359">any BA or region</text>
+  <text class="t" x="986" y="322" style="font-size:13.5px">Map</text>
+  <text class="s" x="986" y="342">Grids colored by intensity, with</text>
+  <text class="s" x="986" y="359">arrows for the power between them</text>
   <text class="t" x="986" y="396" style="font-size:13.5px">Carbon intensity</text>
-  <text class="s" x="986" y="416">gCO2e per kWh from lifecycle</text>
-  <text class="s" x="986" y="433">emission factors</text>
-  <text class="t" x="986" y="470" style="font-size:13.5px">Compare</text>
-  <text class="s" x="986" y="490">BAs and regions side by side,</text>
-  <text class="s" x="986" y="507">by hour, day, season or year</text>
+  <text class="s" x="986" y="416">Generated and consumed, imports</text>
+  <text class="s" x="986" y="433">traced to where they were made</text>
+  <text class="t" x="986" y="470" style="font-size:13.5px">Fuel mix and compare</text>
+  <text class="s" x="986" y="490">Hourly generation by fuel, and</text>
+  <text class="s" x="986" y="507">up to four grids side by side</text>
   <text class="t" x="986" y="544" style="font-size:13.5px">Data quality</text>
   <text class="s" x="986" y="564">Every gap, flag and mismatch</text>
   <text class="s" x="986" y="581">checks.py found, shown openly</text>
   <text class="s" x="986" y="618">Deep links for any view:</text>
-  <text class="m" x="986" y="638">#ba=CISO&amp;view=mix</text>
+  <text class="m" x="986" y="638">#ba=CISO&amp;view=map</text>
 
   <!-- history arrows -->
+  <path class="ln" d="M270,436 H314"/>
   <path class="ln" d="M270,152 H314"/>
   <path class="ln" d="M450,200 V214"/>
   <path class="ln" d="M450,316 V330"/>
@@ -114,8 +122,8 @@
   <path class="ln" d="M910,192 H964" stroke="#1757ac" marker-end="url(#ab)"/>
   <text class="lb" x="914" y="182">range</text>
   <text class="lb" x="914" y="210">requests</text>
-  <path class="ln" d="M910,432 H964"/>
-  <text class="lb" x="918" y="424">serves</text>
+  <path class="ln" d="M910,462 H964"/>
+  <text class="lb" x="918" y="454">serves</text>
 
   <!-- ===== recent lane ===== -->
   <rect class="box" x="320" y="538" width="260" height="168" rx="10" stroke="#1a7f37" stroke-width="1.6"/>
@@ -128,8 +136,8 @@
   <text class="s" x="336" y="690">as build_parquet.py</text>
 
   <!-- recent arrows -->
-  <path d="M230,318 V612 H314" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
-  <text class="lb" x="238" y="604" fill="#1a7f37">newest hours</text>
+  <path d="M230,336 V346 H292 V612 H314" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
+  <text class="lb" x="286" y="604" fill="#1a7f37" text-anchor="end">newest hours</text>
   <path d="M580,622 H628 V286 H634" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
   <text class="lb" x="585" y="614" fill="#1a7f37">boto3</text>
   <path d="M910,286 H964" stroke="#1a7f37" stroke-width="1.6" fill="none" marker-end="url(#ag)"/>
@@ -148,5 +156,5 @@
   <text class="s" x="656" y="798">Code and docs, no data</text>
   <rect x="970" y="750" width="230" height="66" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
   <text class="t" x="986" y="776">Credits</text>
-  <text class="s" x="986" y="798">U.S. EIA (public domain) · IPCC</text>
+  <text class="s" x="986" y="798">EIA, HIFLD (public domain) · IPCC</text>
 </svg>

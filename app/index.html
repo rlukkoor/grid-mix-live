@@ -17,6 +17,7 @@
   --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600;
   --line: #257de0; --demand: #1f2328;
   --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --div-neg: #9e2021,#c92f30,#ec4647,#ef7474,#f6a5a5,#fbd5d5; --div-mid: #efefef;
   --seq: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
 }
 @media (prefers-color-scheme: dark) {
@@ -29,6 +30,7 @@
     --wind: #00a888; --solar: #d28e05; --other: #e24d8b; --storage: #9c9c9c;
     --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05;
     --line: #338ced; --demand: #efefef;
+    --div-neg: #f6a5a5,#ef7474,#eb6263,#c92f30,#9e2021,#5e1414; --div-mid: #383838;
     --seq: #0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8,#cce3fd;
   }
 }
@@ -129,6 +131,32 @@ tbody tr.sel { background: var(--accent-bg); }
 .qcard summary { cursor: pointer; color: var(--accent); }
 .prose { color: var(--text-2); font-size: 13px; max-width: 820px; }
 .prose p { margin: 0 0 8px; }
+.mapwrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+@media (max-width: 960px) { .mapwrap { grid-template-columns: 1fr; } }
+.map { position: relative; width: 100%; }
+.map svg { display: block; width: 100%; height: auto; }
+.map .land { fill: var(--raise); stroke: var(--grid); stroke-width: .6; }
+.map .ba { stroke: var(--surface); stroke-width: .8; cursor: pointer; }
+.map .ba:hover { stroke: var(--text); stroke-width: 1.5; }
+.map .ba.sel { stroke: var(--text); stroke-width: 2; }
+.map .ba.nodata { fill: var(--raise); fill-opacity: .9; }
+.map .flow { fill: none; stroke: var(--text); stroke-opacity: .55; stroke-linecap: round; pointer-events: none; }
+.map .flow.hl { stroke-opacity: .95; }
+.map .flow.anim { stroke-dasharray: 2 9; animation: flow 1.2s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -11; } }
+@media (prefers-reduced-motion: reduce) { .map .flow.anim { animation: none; stroke-dasharray: none; } }
+.map .anchor { fill: var(--surface); stroke: var(--text-2); stroke-width: 1.2; }
+.map .lbl { font-size: 10px; fill: var(--text-2); pointer-events: none; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.slider { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); flex: 1; min-width: 240px; }
+.slider input { flex: 1; accent-color: var(--accent); }
+.slider span { min-width: 170px; color: var(--text); font-weight: 600; }
+.side h2 { font-size: 15px; margin: 0 0 2px; }
+.side .kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; margin: 10px 0; }
+.side .kv span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.side table td, .side table th { padding: 5px 4px; }
+.side td.num { white-space: nowrap; }
+.map-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); margin-top: 8px; flex-wrap: wrap; }
+.map-legend .bar { width: 200px; height: 10px; border-radius: 3px; }
 .heat-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); margin-top: 8px; }
 .heat-legend .bar { width: 180px; height: 10px; border-radius: 3px; }
 footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
@@ -158,6 +186,7 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
 
   <nav class="tabs" role="tablist" aria-label="Views">
     <button role="tab" data-view="overview">Overview</button>
+    <button role="tab" data-view="map">Map</button>
     <button role="tab" data-view="mix">Fuel mix</button>
     <button role="tab" data-view="carbon">Carbon</button>
     <button role="tab" data-view="compare">Compare</button>
@@ -188,6 +217,26 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
     </div>
   </section>
 
+  <!-- ============ Map ============ -->
+  <section class="view" id="v-map">
+    <div class="toolbar">
+      <div class="seg" id="map-metric" aria-label="Color the map by">
+        <button data-mm="produced">Generated</button><button data-mm="consumed">Consumed</button><button data-mm="clean">Low carbon</button><button data-mm="net">Imports</button>
+      </div>
+      <label class="slider"><span id="map-time">…</span><input type="range" id="map-hour" min="0" max="0" value="0" aria-label="Hour"></label>
+      <button class="btn" id="map-play">Play</button><button class="btn" id="map-latest">Latest</button>
+    </div>
+    <div class="mapwrap">
+      <div class="card">
+        <div class="card-h"><div><h2 id="map-title">Carbon intensity</h2><p class="note" id="map-sub"></p></div></div>
+        <div class="map" id="map"><div class="tip"></div></div>
+        <div class="map-legend" id="map-legend"></div>
+        <p class="note" id="map-note" style="margin-top:8px"></p>
+      </div>
+      <div class="card side" id="map-side"></div>
+    </div>
+  </section>
+
   <!-- ============ Fuel mix ============ -->
   <section class="view" id="v-mix">
     <div class="toolbar">
@@ -214,11 +263,22 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
     <div class="toolbar"><div class="seg range" aria-label="Time range"></div></div>
     <div class="card">
       <div class="card-h">
-        <div><h2>Carbon intensity</h2><p class="note">Grams of CO2e per kWh generated, from lifecycle emission factors</p></div>
+        <div><h2>Carbon intensity</h2><p class="note">Grams of CO2e per kWh, from lifecycle emission factors. Generated is what this grid's own plants emit; consumed adds the power it imports, traced back to where it was made.</p></div>
         <div class="card-tools"><button class="btn" data-table="ci">Table</button><button class="btn" data-csv="ci">CSV</button></div>
       </div>
       <div class="chart" id="ci-chart"></div>
+      <div class="legend" id="ci-legend"></div>
       <div class="datatable" id="ci-table"></div>
+    </div>
+    <div class="card">
+      <div class="card-h">
+        <div><h2>Imports and exports</h2><p class="note" id="nx-note">Net power flowing in from neighboring grids. Above zero means importing. EIA publishes flows about two days after the fact.</p></div>
+        <div class="card-tools"><button class="btn" data-table="nx">Table</button><button class="btn" data-csv="nx">CSV</button></div>
+      </div>
+      <div class="chart" id="nx-chart"></div>
+      <div class="datatable" id="nx-table"></div>
+      <h3 style="font-size:13.5px;margin:16px 0 6px">Trading partners over this period</h3>
+      <table id="nx-partners"></table>
     </div>
     <div class="card">
       <div class="card-h">
@@ -282,7 +342,8 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
       <div class="card-h"><div><h2>How carbon intensity is worked out</h2></div></div>
       <div class="prose">
         <p>Each hour's generation by fuel is multiplied by a lifecycle emission factor (the IPCC AR5 median for that technology), added up, and divided by the hour's total generation. Negative generation, usually solar plants drawing a little power at night, counts as zero. Storage is left out because it shifts energy in time without making any.</p>
-        <p>This is the intensity of what each grid generates, not of what its customers consume: imports and exports aren't traced yet.</p>
+        <p>Consumed intensity follows the power across grid borders. Each hour, each grid's consumption mixes its own generation with its imports, and every import carries the consumed intensity of the grid it came from, so power passing through several grids is traced back to where it was made. The two sides of each tie line are averaged when they disagree. Power from grids that report no generation, mainly Canadian and Mexican ones, is given the US average intensity for that hour, which is how EIA treats imports; for mostly hydro Quebec and Manitoba that overstates their emissions.</p>
+        <p id="q-bound"></p>
       </div>
       <table id="q-factors"></table>
     </div>
@@ -291,6 +352,7 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
   <footer>
     Data: U.S. Energy Information Administration, Hourly Electric Grid Monitor (Form EIA-930), public domain.
     Emission factors: IPCC AR5 WG III, Annex III (median lifecycle values).
+    Map shapes: HIFLD Control Areas (US DHS, Oak Ridge National Laboratory), public domain; state outlines from us-atlas.
     <a href="https://github.com/rlukkoor/grid-mix-live">Code and pipeline on GitHub</a>.
   </footer>
 </div>
@@ -300,7 +362,18 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 8px 0 40px; }
 const params = new URLSearchParams(location.search);
 const DATA_URL = (params.get('data') || 'https://pub-abd38312932c428492ae7729838ca956.r2.dev').replace(/\/$/, '');
 const DUCKDB_VERSION = '1.29.0';
-const DUCKDB_LOCAL = params.get('duckdb');   // development only: folder holding a bundled copy
+const DUCKDB_LOCAL = params.get('vendor') || params.get('duckdb');   // development only: folder with local copies of the libraries
+const LIBS = {
+  d3geo: 'https://cdn.jsdelivr.net/npm/d3-geo@3.1.2/+esm',
+  topo: 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm',
+  states: 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json',
+};
+// Neighbors outside the US that trade power with US grids, placed near their tie lines
+const FOREIGN = {
+  HQT: ['Hydro-Québec', -71.6, 46.6], IESO: ['Ontario IESO', -80.5, 44.6], MHEB: ['Manitoba Hydro', -97.4, 50.3],
+  SPC: ['SaskPower', -104.6, 50.6], AESO: ['Alberta (AESO)', -113.5, 50.8], BCHA: ['BC Hydro', -121.5, 49.6],
+  NBSO: ['New Brunswick', -66.2, 46.3], CFE: ['CFE, Baja California', -116.0, 31.7], CEN: ['CENACE, Mexico', -103.5, 28.8],
+};
 
 const CATS = [   // stacking order, bottom to top
   { key: 'coal', name: 'Coal', codes: ['COL'] },
@@ -332,7 +405,7 @@ const TZ = (() => {
 // ---------------------------------------------------------------- state
 const S = {
   ba: 'US48', view: 'overview', range: '30d', mode: 'mw', tz: 'local',
-  cmp: ['CISO', 'ERCO', 'PJM', 'MISO'], metric: 'intensity', heatYear: null, cmpYear: null, gridKind: 'ba',
+  cmp: ['CISO', 'ERCO', 'PJM', 'MISO'], metric: 'intensity', heatYear: null, cmpYear: null, gridKind: 'ba', mm: 'produced',
 };
 let manifest, respondents, factors, quality, recent = null;
 let RESP = {}, STORAGE = new Set(), CODE_CAT = {}, latestMs = 0, recentStartMs = Infinity;
@@ -353,6 +426,7 @@ function readHash() {
   if (h.get('cmp')) S.cmp = h.get('cmp').split(',').map(safeCode).filter(Boolean).slice(0, 4);
   if (h.get('metric')) S.metric = h.get('metric');
   if (h.get('year')) S.heatYear = +h.get('year');
+  if (h.get('mm')) S.mm = h.get('mm');
 }
 function writeHash() {
   const h = new URLSearchParams({ ba: S.ba, view: S.view });
@@ -360,6 +434,7 @@ function writeHash() {
   if (S.view === 'mix' && S.mode !== 'mw') h.set('mode', S.mode);
   if (S.view === 'compare') { h.set('cmp', S.cmp.join(',')); h.set('metric', S.metric); }
   if (S.view === 'carbon' && S.heatYear) h.set('year', S.heatYear);
+  if (S.view === 'map' && S.mm !== 'produced') h.set('mm', S.mm);
   if (S.tz === 'UTC') h.set('tz', 'UTC');
   history.replaceState(null, '', '#' + h.toString());
 }
@@ -594,7 +669,7 @@ class BarChart extends Chart {
     const d = this.data, P = this.pad, n = d.labels.length;
     const pw = w - P.l - P.r, ph = this.h - P.t - P.b; this.pw = pw;
     const vmax = Math.max(1, ...d.values.filter(v => v != null));
-    const { ticks } = niceTicks(0, vmax, 4); const top = ticks[ticks.length - 1];
+    const { ticks } = niceTicks(0, vmax * 1.12, 4); const top = ticks[ticks.length - 1];
     const Y = v => P.t + ph - v / top * ph;
     this.axisText(g); g.textAlign = 'right'; g.textBaseline = 'middle'; g.strokeStyle = css('--grid');
     for (const t of ticks) { const y = Math.round(Y(t)) + .5; g.beginPath(); g.moveTo(P.l, y); g.lineTo(P.l + pw, y); g.stroke(); g.fillText(d.yFmt(t), P.l - 8, y); }
@@ -717,35 +792,45 @@ async function q(sql) {
 const tsStr = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 async function loadRecentTables(d) {
   const start = Date.parse(recent.start);
-  const f = ['respondent,ts_utc,fueltype,mwh'], h = ['respondent,ts_utc,gen_mwh,storage_mwh,co2e_tonnes,intensity_g_per_kwh,fossil_share,nuclear_share,renewable_share,other_share,mix_mismatch'], r = ['respondent,ts_utc,demand,demand_forecast,net_generation,interchange,demand_flagged'];
+  const f = ['respondent,ts_utc,fueltype,mwh'], h = ['respondent,ts_utc,gen_mwh,storage_mwh,co2e_tonnes,intensity_g_per_kwh,fossil_share,nuclear_share,renewable_share,other_share,mix_mismatch,consumed_g_per_kwh,import_mwh,export_mwh'], r = ['respondent,ts_utc,demand,demand_forecast,net_generation,interchange,demand_flagged'];
   const v = x => x == null ? '' : x;
   for (const [code, e] of Object.entries(recent.respondents)) {
     const c = safeCode(code), mm = new Set(e.mix_mismatch || []), df = new Set(e.demand_flagged || []);
     for (let i = 0; i < recent.hours; i++) {
       const ts = tsStr(start + i * 3600e3);
       for (const [ft, arr] of Object.entries(e.fuel || {})) if (arr[i] != null) f.push(`${c},${ts},${safeCode(ft)},${arr[i]}`);
-      if (e.gen_mwh?.[i] != null) h.push([c, ts, e.gen_mwh[i], v(e.storage_mwh[i]), v(e.co2e_tonnes[i]), v(e.intensity_g_per_kwh[i]), v(e.fossil_share[i]), v(e.nuclear_share[i]), v(e.renewable_share[i]), v(e.other_share[i]), mm.has(i)].join(','));
+      if (e.gen_mwh?.[i] != null) h.push([c, ts, e.gen_mwh[i], v(e.storage_mwh[i]), v(e.co2e_tonnes[i]), v(e.intensity_g_per_kwh[i]), v(e.fossil_share[i]), v(e.nuclear_share[i]), v(e.renewable_share[i]), v(e.other_share[i]), mm.has(i), v(e.consumed_g_per_kwh?.[i]), v(e.import_mwh?.[i]), v(e.export_mwh?.[i])].join(','));
       if ([e.demand, e.demand_forecast, e.net_generation, e.interchange].some(a => a?.[i] != null)) r.push([c, ts, v(e.demand?.[i]), v(e.demand_forecast?.[i]), v(e.net_generation?.[i]), v(e.interchange?.[i]), df.has(i)].join(','));
     }
   }
   await d.registerFileText('recent_fuel.csv', f.join('\n'));
   await d.registerFileText('recent_hourly.csv', h.join('\n'));
   await d.registerFileText('recent_region.csv', r.join('\n'));
+  const fl = ['ts_utc,from_ba,to_ba,mwh'];
+  for (const [k, [a, b]] of (recent.flows?.pairs || []).entries()) {
+    const arr = recent.flows.mwh[k] || [];
+    for (let i = 0; i < recent.hours; i++) { const x = arr[i]; if (x == null || x === 0) continue; const ts = tsStr(start + i * 3600e3); fl.push(x > 0 ? `${ts},${safeCode(a)},${safeCode(b)},${x}` : `${ts},${safeCode(b)},${safeCode(a)},${-x}`); }
+  }
+  await d.registerFileText('recent_flows.csv', fl.join('\n'));
+  await conn.query(`CREATE TABLE recent_flows AS SELECT * FROM read_csv('recent_flows.csv', header = true, columns = {'ts_utc': 'TIMESTAMP', 'from_ba': 'VARCHAR', 'to_ba': 'VARCHAR', 'mwh': 'DOUBLE'})`);
   await conn.query(`CREATE TABLE recent_fuel AS SELECT * FROM read_csv('recent_fuel.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'fueltype': 'VARCHAR', 'mwh': 'DOUBLE'})`);
-  await conn.query(`CREATE TABLE recent_hourly AS SELECT * FROM read_csv('recent_hourly.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'gen_mwh': 'DOUBLE', 'storage_mwh': 'DOUBLE', 'co2e_tonnes': 'DOUBLE', 'intensity_g_per_kwh': 'DOUBLE', 'fossil_share': 'DOUBLE', 'nuclear_share': 'DOUBLE', 'renewable_share': 'DOUBLE', 'other_share': 'DOUBLE', 'mix_mismatch': 'BOOLEAN'})`);
+  await conn.query(`CREATE TABLE recent_hourly AS SELECT * FROM read_csv('recent_hourly.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'gen_mwh': 'DOUBLE', 'storage_mwh': 'DOUBLE', 'co2e_tonnes': 'DOUBLE', 'intensity_g_per_kwh': 'DOUBLE', 'fossil_share': 'DOUBLE', 'nuclear_share': 'DOUBLE', 'renewable_share': 'DOUBLE', 'other_share': 'DOUBLE', 'mix_mismatch': 'BOOLEAN', 'consumed_g_per_kwh': 'DOUBLE', 'import_mwh': 'DOUBLE', 'export_mwh': 'DOUBLE'})`);
   await conn.query(`CREATE TABLE recent_region AS SELECT * FROM read_csv('recent_region.csv', header = true, columns = {'respondent': 'VARCHAR', 'ts_utc': 'TIMESTAMP', 'demand': 'DOUBLE', 'demand_forecast': 'DOUBLE', 'net_generation': 'DOUBLE', 'interchange': 'DOUBLE', 'demand_flagged': 'BOOLEAN'})`);
 }
 
 const COLS = {
   fuel: 'respondent, ts_utc, fueltype, mwh',
-  hourly: 'respondent, ts_utc, gen_mwh, storage_mwh, co2e_tonnes, intensity_g_per_kwh, fossil_share, nuclear_share, renewable_share, other_share, mix_mismatch',
+  hourly: 'respondent, ts_utc, gen_mwh, storage_mwh, co2e_tonnes, intensity_g_per_kwh, fossil_share, nuclear_share, renewable_share, other_share, mix_mismatch, consumed_g_per_kwh, import_mwh, export_mwh',
+  flows: 'ts_utc, from_ba, to_ba, mwh',
   region: 'respondent, ts_utc, demand, demand_forecast, net_generation, interchange, demand_flagged',
 };
 // Parquet history for the given years, plus the recent hours (which win where they overlap)
 function src(kind, y0, y1) {
-  const files = manifest.files[kind].filter(f => f.year >= y0 && f.year <= y1).map(f => `'${DATA_URL}/${f.path}'`);
+  const files = (manifest.files[kind] || []).filter(f => f.year >= y0 && f.year <= y1).map(f => `'${DATA_URL}/${f.path}'`);
   const partsSql = [];
-  if (files.length) partsSql.push(`SELECT ${COLS[kind]} FROM read_parquet([${files.join(', ')}])${recent ? ` WHERE ts_utc < TIMESTAMP '${tsStr(recentStartMs)}'` : ''}`);
+  // files built before flow tracing have no flow columns: fill them with nulls
+  const cols = kind === 'hourly' && !('flows_latest_hour' in manifest) ? COLS.hourly.replace('consumed_g_per_kwh, import_mwh, export_mwh', 'NULL::DOUBLE AS consumed_g_per_kwh, NULL::DOUBLE AS import_mwh, NULL::DOUBLE AS export_mwh') : COLS[kind];
+  if (files.length) partsSql.push(`SELECT ${cols} FROM read_parquet([${files.join(', ')}], union_by_name = true)${recent ? ` WHERE ts_utc < TIMESTAMP '${tsStr(recentStartMs)}'` : ''}`);
   if (recent && new Date(latestMs).getUTCFullYear() >= y0 && new Date(recentStartMs).getUTCFullYear() <= y1) partsSql.push(`SELECT ${COLS[kind]} FROM recent_${kind}`);
   if (!partsSql.length) return null;
   return `(${partsSql.join(' UNION ALL ')})`;
@@ -999,18 +1084,36 @@ async function renderCarbon() {
     const hs = src('hourly', R.y0, R.y1);
     const B = bucketSql(R.res);
     const cond = `respondent = '${ba}'` + (R.startMs ? ` AND ts_utc >= TIMESTAMP '${tsStr(R.startMs)}'` : '');
-    const rows = await q(`SELECT epoch_ms(${B})::DOUBLE AS t, (sum(co2e_tonnes) * 1000 / nullif(sum(gen_mwh), 0))::DOUBLE AS g FROM ${hs} WHERE ${cond} GROUP BY 1 ORDER BY 1`);
+    const use = `greatest(gen_mwh + coalesce(import_mwh, 0) - coalesce(export_mwh, 0), 0)`;
+    const rows = await q(`SELECT epoch_ms(${B})::DOUBLE AS t, (sum(co2e_tonnes) * 1000 / nullif(sum(gen_mwh), 0))::DOUBLE AS g,
+        (sum(consumed_g_per_kwh * ${use}) / nullif(sum(CASE WHEN consumed_g_per_kwh IS NOT NULL THEN ${use} END), 0))::DOUBLE AS c,
+        (avg(import_mwh - export_mwh) FILTER (WHERE import_mwh IS NOT NULL))::DOUBLE AS nx,
+        (avg(import_mwh) FILTER (WHERE import_mwh IS NOT NULL))::DOUBLE AS im,
+        (avg(export_mwh) FILTER (WHERE export_mwh IS NOT NULL))::DOUBLE AS ex
+        FROM ${hs} WHERE ${cond} GROUP BY 1 ORDER BY 1`);
     if (my !== token) return;
-    if (!rows.length) charts.ci.clear('No data for this grid and range');
+    if (!rows.length) { charts.ci.clear('No data for this grid and range'); charts.nx.clear('No data for this grid and range'); $('#ci-legend').innerHTML = ''; }
     else {
       const xs = grid(R.startMs ?? rows[0].t, rows[rows.length - 1].t, R.res), idx = new Map(xs.map((t, i) => [t, i]));
-      const vals = new Array(xs.length).fill(null); for (const r of rows) { const i = idx.get(r.t); if (i != null) vals[i] = r.g; }
-      charts.ci.set({ x: xs, series: [{ name: 'Carbon intensity', color: '--line', type: 'line', values: vals }],
-        xTicks: timeTicks(xs, R.res, tz, charts.ci.el.clientWidth - 70), yFmt: v => N0.format(v), yLabel: 'g/kWh',
-        vFmt: v => N0.format(v) + ' g/kWh', xFmt: xLabel(R.res, tz) });
-      const lab = xLabel(R.res, tz);
-      tableFrom('ci', ['Time', 'g CO2e/kWh'], xs.map((t, i) => [lab(t), vals[i] == null ? '' : Math.round(vals[i])]));
+      const col = k => { const a = new Array(xs.length).fill(null); for (const r of rows) { const i = idx.get(r.t); if (i != null && r[k] != null) a[i] = r[k]; } return a; };
+      const vals = col('g'), cons = col('c'), nx = col('nx'), im = col('im'), ex = col('ex');
+      const hasC = cons.some(v => v != null);
+      const series = [{ name: 'Generated', color: '--line', type: 'line', values: vals }];
+      if (hasC) series.push({ name: 'Consumed', color: '--c2', type: 'line', values: cons });
+      const lab = xLabel(R.res, tz), ticks = timeTicks(xs, R.res, tz, charts.ci.el.clientWidth - 70);
+      charts.ci.set({ x: xs, series, xTicks: ticks, yFmt: v => N0.format(v), yLabel: 'g/kWh', vFmt: v => N0.format(v) + ' g/kWh', xFmt: lab });
+      $('#ci-legend').innerHTML = hasC ? legendHtml([{ name: 'Generated', color: '--line', line: true }, { name: 'Consumed, with imports traced', color: '--c2', line: true }]) : '';
+      tableFrom('ci', ['Time', 'Generated (g CO2e/kWh)', 'Consumed (g CO2e/kWh)'], xs.map((t, i) => [lab(t), vals[i] == null ? '' : Math.round(vals[i]), cons[i] == null ? '' : Math.round(cons[i])]));
+      if (!nx.some(v => v != null)) charts.nx.clear('No interchange data for this grid and range');
+      else {
+        const big = Math.max(...nx.filter(v => v != null).map(Math.abs)) >= 2000;
+        charts.nx.set({ x: xs, series: [{ name: 'Net imports', color: '--c3', type: 'line', values: nx }], xTicks: ticks,
+          yFmt: big ? (v => N1.format(v / 1000)) : (v => N0.format(v)), yLabel: big ? 'GW' : 'MW', vFmt: power, xFmt: lab,
+          extra: i => [['Imports', im[i] == null ? '–' : power(im[i])], ['Exports', ex[i] == null ? '–' : power(ex[i])]] });
+        tableFrom('nx', ['Time', 'Net imports (MW)', 'Imports (MW)', 'Exports (MW)'], xs.map((t, i) => [lab(t), nx[i] == null ? '' : Math.round(nx[i]), im[i] == null ? '' : Math.round(im[i]), ex[i] == null ? '' : Math.round(ex[i])]));
+      }
     }
+    renderPartners(my, R);
   } catch (err) { fail(charts.ci, err); }
   renderHeat(my);
   try {
@@ -1098,7 +1201,12 @@ async function renderQuality() {
   $('#q-factors').innerHTML = `<thead><tr><th>Fuel code</th><th>Counted as</th><th class="num">g CO2e/kWh</th><th>Source</th></tr></thead><tbody>${factors.map(f => `<tr><td><span class="code">${esc(f.fueltype)}</span> ${esc(f.name)}</td><td>${f.is_generation ? esc(CAT_BY_KEY[CODE_CAT[f.fueltype]]?.name || 'Other') : 'Storage'}</td><td class="num">${f.is_generation ? N0.format(f.g_co2e_per_kwh) : '–'}</td><td style="color:var(--text-2)">${esc(f.source)}</td></tr>`).join('')}</tbody>`;
   // global checks
   const ST = { pass: ['Pass', '--good', '✓'], info: ['Info', '--accent', 'i'], warn: ['Warning', '--warning', '!'], fail: ['Fail', '--critical', '×'] };
-  const NAMES = { coverage: 'Coverage', duplicate_fuel_rows: 'Duplicate fuel rows', duplicate_region_rows: 'Duplicate demand rows', unmapped_fuel_codes: 'Fuel codes without a factor', missing_hours: 'Missing hours', null_values: 'Empty values', negative_generation: 'Negative generation', fuel_sum_vs_net_generation: 'Fuel total vs net generation', demand_anomalies: 'Demand spikes and zeros', stale_balancing_authorities: 'Grids that stopped reporting' };
+  const NAMES = { coverage: 'Coverage', duplicate_fuel_rows: 'Duplicate fuel rows', duplicate_region_rows: 'Duplicate demand rows', unmapped_fuel_codes: 'Fuel codes without a factor', missing_hours: 'Missing hours', null_values: 'Empty values', negative_generation: 'Negative generation', fuel_sum_vs_net_generation: 'Fuel total vs net generation', demand_anomalies: 'Demand spikes and zeros', stale_balancing_authorities: 'Grids that stopped reporting', duplicate_interchange_rows: 'Duplicate interchange rows', interchange_pair_disagreement: 'Tie lines whose two sides disagree', interchange_vs_total: 'Neighbor flows vs total interchange', interchange_without_generation: 'Trading partners with no generation data' };
+  getJson('boundaries_report.json', true).then(r => {
+    if (!r) { $('#q-bound').textContent = ''; return; }
+    const un = r.unmatched_bas.filter(u => u.active);
+    $('#q-bound').textContent = `Map shapes come from HIFLD Control Areas (US DHS and Oak Ridge National Laboratory), which are approximate: control areas overlap in places and leave gaps in others. ${r.matched.length} grids have a shape${un.length ? `; these reporting grids don't yet: ${un.map(u => u.code).join(', ')}` : ''}.`;
+  });
   if (quality) {
     $('#q-note').textContent = `From the last full build, ${fmtDay(Date.parse(quality.generated_at))}`;
     $('#q-grid').innerHTML = quality.checks.map(c => {
@@ -1133,6 +1241,251 @@ function fail(chart, err) {
   chart.clear('Could not load this chart. ' + (err?.message || ''));
 }
 
+// ---------------------------------------------------------------- flows and map
+const partnerName = c => RESP[c]?.name || FOREIGN[c]?.[0] || c;
+
+async function renderPartners(my, R) {
+  const el = $('#nx-partners'), ba = safeCode(S.ba);
+  const fs = src('flows', R.y0, R.y1);
+  const msg = t => { el.innerHTML = `<tbody><tr><td style="color:var(--text-2)">${esc(t)}</td></tr></tbody>`; };
+  if (RESP[S.ba]?.kind === 'region') return msg('Flows are traced between balancing authorities, not regions. Pick a balancing authority to see its trading partners.');
+  if (!fs) return msg('No interchange data yet.');
+  try {
+    const cond = R.startMs ? ` AND ts_utc >= TIMESTAMP '${tsStr(R.startMs)}'` : '';
+    const rows = await q(`SELECT CASE WHEN from_ba = '${ba}' THEN to_ba ELSE from_ba END AS p,
+        sum(CASE WHEN to_ba = '${ba}' THEN mwh ELSE 0 END)::DOUBLE AS imp,
+        sum(CASE WHEN from_ba = '${ba}' THEN mwh ELSE 0 END)::DOUBLE AS exp
+        FROM ${fs} WHERE (from_ba = '${ba}' OR to_ba = '${ba}')${cond} GROUP BY 1 ORDER BY imp + exp DESC`);
+    if (my !== token) return;
+    if (!rows.length) return msg('No flows reported for this grid in this period.');
+    el.innerHTML = `<thead><tr><th>Neighbor</th><th class="num">Imported from</th><th class="num">Exported to</th><th class="num">Net</th></tr></thead><tbody>${rows.map(r => `<tr class="${RESP[r.p] ? 'pick' : ''}" data-code="${esc(r.p)}"><td><span class="code">${esc(r.p)}</span> ${esc(partnerName(r.p))}</td><td class="num">${energy(r.imp)}</td><td class="num">${energy(r.exp)}</td><td class="num">${r.imp >= r.exp ? 'imports' : 'exports'} ${energy(Math.abs(r.imp - r.exp))}</td></tr>`).join('')}</tbody>`;
+  } catch (e) { console.error(e); msg('Could not load trading partners. ' + e.message); }
+}
+
+let MAP = null, mapData = null, mapIdx = null, playTimer = null;
+const MM = {
+  produced: { title: 'Carbon intensity of generation', lo: 0, hi: 900, fmt: v => N0.format(v) + ' g/kWh' },
+  consumed: { title: 'Carbon intensity of consumption, with imports traced', lo: 0, hi: 900, fmt: v => N0.format(v) + ' g/kWh' },
+  clean: { title: 'Low carbon share of generation', lo: 0, hi: 1, fmt: v => pct(v) },
+  net: { title: 'Net imports as a share of the power each grid uses', lo: -0.5, hi: 0.5, div: true, fmt: v => (v >= 0 ? 'imports ' : 'exports ') + pct(Math.abs(v)) },
+};
+const usesFlows = () => S.mm === 'consumed' || S.mm === 'net';
+
+async function mapLibs() {
+  if (MAP) return MAP;
+  const base = DUCKDB_LOCAL ? new URL(DUCKDB_LOCAL.replace(/\/?$/, '/'), location.href).href : null;
+  const [geo, topo, us, bounds, report] = await Promise.all([
+    import(base ? base + 'd3-geo.bundle.mjs' : LIBS.d3geo),
+    import(base ? base + 'topojson-client.bundle.mjs' : LIBS.topo),
+    fetch(base ? base + 'states-10m.json' : LIBS.states).then(r => r.json()),
+    getJson('boundaries.json', true),
+    getJson('boundaries_report.json', true),
+  ]);
+  const skip = new Set(['02', '15', '60', '66', '69', '72', '78']);   // AK, HI and territories aren't in EIA-930
+  MAP = { geo, bounds, report, states: topo.feature(us, us.objects.states).features.filter(f => !skip.has(f.id)) };
+  return MAP;
+}
+
+async function loadMapData() {
+  const start = latestMs - 7 * 864e5 + 3600e3;
+  if (mapData?.start === start) return mapData;
+  const y0 = new Date(start).getUTCFullYear(), y1 = new Date(latestMs).getUTCFullYear();
+  const hs = src('hourly', y0, y1), fs = src('flows', y0, y1), cond = `ts_utc >= TIMESTAMP '${tsStr(start)}'`;
+  const [rows, flows] = await Promise.all([
+    q(`SELECT respondent AS r, epoch_ms(ts_utc)::DOUBLE AS t, intensity_g_per_kwh::DOUBLE AS g, consumed_g_per_kwh::DOUBLE AS c,
+        (nuclear_share + renewable_share)::DOUBLE AS lc, gen_mwh::DOUBLE AS gen, import_mwh::DOUBLE AS im, export_mwh::DOUBLE AS ex
+        FROM ${hs} WHERE ${cond}`),
+    fs ? q(`SELECT epoch_ms(ts_utc)::DOUBLE AS t, from_ba AS a, to_ba AS b, mwh::DOUBLE AS m FROM ${fs} WHERE ${cond}`) : [],
+  ]);
+  const hours = grid(start, latestMs, 'hour'), pos = new Map(hours.map((t, i) => [t, i]));
+  const by = hours.map(() => ({ rows: new Map(), flows: [] }));
+  for (const r of rows) { const i = pos.get(r.t); if (i != null) by[i].rows.set(r.r, r); }
+  const ms = [], foreign = new Set();
+  for (const f of flows) {
+    const i = pos.get(f.t); if (i == null) continue;
+    by[i].flows.push(f); ms.push(f.m);
+    for (const c of [f.a, f.b]) if (FOREIGN[c]) foreign.add(c);
+  }
+  ms.sort((a, b) => a - b);
+  let lastAny = -1, lastFlow = -1;
+  by.forEach((h, i) => { if (h.rows.size) lastAny = i; if (h.flows.length) lastFlow = i; });
+  mapData = { start, hours, by, foreign, maxFlow: ms.length ? ms[Math.floor(ms.length * .99)] : 1, lastAny, lastFlow };
+  return mapData;
+}
+const defaultIdx = D => usesFlows() && D.lastFlow >= 0 ? D.lastFlow : (D.lastAny >= 0 ? D.lastAny : D.hours.length - 1);
+
+async function renderMap() {
+  const my = ++token;
+  for (const b of $$('#map-metric button')) b.setAttribute('aria-pressed', String(b.dataset.mm === S.mm));
+  const el = $('#map');
+  const say = t => { el.innerHTML = `<div style="padding:80px 20px;text-align:center;color:var(--text-2)">${esc(t)}</div><div class="tip"></div>`; };
+  if (!el.querySelector('svg')) say('Loading the map…');
+  try {
+    const [M, D] = await Promise.all([mapLibs(), loadMapData()]);
+    if (my !== token) return;
+    if (!M.bounds?.features?.length) { say("Map shapes aren't published yet. They're added by the weekly build."); return; }
+    const slider = $('#map-hour'); slider.max = D.hours.length - 1;
+    if (mapIdx == null || mapIdx > D.hours.length - 1) mapIdx = defaultIdx(D);
+    slider.value = mapIdx;
+    drawMap();
+  } catch (e) { console.error(e); say('Could not load the map. ' + e.message); }
+}
+
+function metricOf(r) {
+  if (!r) return null;
+  if (S.mm === 'produced') return r.g;
+  if (S.mm === 'consumed') return r.c;
+  if (S.mm === 'clean') return r.lc;
+  if (r.im == null) return null;
+  const use = r.gen + r.im - r.ex;
+  return use > 0 ? (r.im - r.ex) / use : null;
+}
+function colorFor(v) {
+  const m = MM[S.mm];
+  if (v == null || !isFinite(v)) return null;
+  if (!m.div) return seqColor((v - m.lo) / (m.hi - m.lo));
+  const f = Math.max(-1, Math.min(1, v / m.hi));
+  if (Math.abs(f) < .04) return css('--div-mid');
+  const ramp = (f > 0 ? css('--seq') : css('--div-neg')).split(',').map(x => x.trim());
+  const k = Math.round(Math.abs(f) * (ramp.length - 1));
+  return f > 0 ? ramp[k] : ramp[ramp.length - 1 - k];
+}
+
+function drawMap() {
+  const M = MAP, D = mapData, el = $('#map');
+  if (!M?.bounds?.features?.length || !D) return;
+  const w = Math.max(320, el.clientWidth), h = Math.round(w * .62);
+  const H = D.by[mapIdx], t = D.hours[mapIdx];
+  $('#map-time').textContent = fmtHour(t, tzOf(S.ba));
+  $('#map-title').textContent = MM[S.mm].title;
+  const anchors = [...D.foreign].map(c => ({ c, name: FOREIGN[c][0], lon: FOREIGN[c][1], lat: FOREIGN[c][2] }));
+  const proj = M.geo.geoAlbers().fitExtent([[10, 10], [w - (anchors.some(a => a.lon > -85) ? 78 : 10), h - 10]], { type: 'FeatureCollection', features: [...M.bounds.features,
+    ...(anchors.length ? [{ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: anchors.map(a => [a.lon, a.lat]) } }] : [])] });
+  const path = M.geo.geoPath(proj);
+  const P = {};
+  for (const f of M.bounds.features) P[f.properties.code] = proj([f.properties.lon, f.properties.lat]);
+  for (const a of anchors) P[a.c] = proj([a.lon, a.lat]);
+  const sel = S.ba;
+  let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(MM[S.mm].title)}, ${esc(fmtHour(t, tzOf(S.ba)))}">`;
+  svg += `<g>${M.states.map(f => `<path class="land" d="${path(f)}"/>`).join('')}</g><g>`;
+  for (const f of M.bounds.features) {
+    const c = f.properties.code, col = colorFor(metricOf(H.rows.get(c)));
+    svg += `<path class="ba${col ? '' : ' nodata'}${c === sel ? ' sel' : ''}" data-code="${esc(c)}" d="${path(f)}"${col ? ` style="fill:${col}"` : ''}/>`;
+  }
+  svg += '</g><g>';
+  for (const f of H.flows) {
+    if (!P[f.a] || !P[f.b]) continue;
+    const [x1, y1] = P[f.a], [x2, y2] = P[f.b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const pad = Math.min(10, L * .2), sx = x1 + dx / L * pad, sy = y1 + dy / L * pad, ex = x2 - dx / L * pad, ey = y2 - dy / L * pad;
+    const cx = (sx + ex) / 2 - dy * .12, cy = (sy + ey) / 2 + dx * .12;
+    const wd = 1 + 6 * Math.sqrt(Math.min(1, f.m / D.maxFlow)), hl = f.a === sel || f.b === sel ? ' hl' : '';
+    svg += `<path class="flow anim${hl}" d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" style="stroke-width:${wd.toFixed(1)}px"/>`;
+    const tx = ex - cx, ty = ey - cy, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl, s = 3 + wd;
+    svg += `<path class="flow${hl}" style="fill:var(--text);fill-opacity:${hl ? .95 : .55};stroke:none" d="M${(ex + ux * s * .5).toFixed(1)},${(ey + uy * s * .5).toFixed(1)} L${(ex - ux * s - uy * s * .6).toFixed(1)},${(ey - uy * s + ux * s * .6).toFixed(1)} L${(ex - ux * s + uy * s * .6).toFixed(1)},${(ey - uy * s - ux * s * .6).toFixed(1)}Z"/>`;
+  }
+  svg += '</g><g>';
+  for (const a of anchors) { const [x, y] = P[a.c]; svg += `<circle class="anchor" cx="${x}" cy="${y}" r="4"/><text class="lbl" x="${x + 7}" y="${y + 3}">${esc(a.name)}</text>`; }
+  const big = [...M.bounds.features].sort((a, b) => b.properties.area - a.properties.area).slice(0, w > 700 ? 14 : 8).map(f => f.properties.code);
+  for (const f of M.bounds.features) {
+    const c = f.properties.code; if (!big.includes(c) && c !== sel) continue;
+    const [x, y] = P[c]; svg += `<text class="lbl" x="${x}" y="${y}" text-anchor="middle" style="font-weight:${c === sel ? 700 : 500}">${esc(c)}</text>`;
+  }
+  svg += '</g></svg>';
+  el.innerHTML = svg + '<div class="tip"></div>';
+  mapLegend();
+  mapSide();
+  const nFlows = H.flows.length;
+  $('#map-sub').textContent = `${H.rows.size ? [...H.rows.keys()].filter(c => RESP[c]?.kind === 'ba').length : 0} grids reporting this hour · ${nFlows} flows between neighbors · arrow width shows power`;
+  let note = '';
+  if (usesFlows() && !nFlows) note = `EIA hasn't published flows for this hour yet; they arrive about two days later. ${D.lastFlow >= 0 ? `The latest hour with flows is ${fmtHour(D.hours[D.lastFlow], tzOf(S.ba))}.` : ''}`;
+  else if (!nFlows && D.lastFlow >= 0) note = 'No flows yet for this hour (EIA publishes them about two days later), so no arrows.';
+  const un = (M.report?.unmatched_bas || []).filter(u => u.active).length;
+  note += `${note ? ' ' : ''}Shapes are approximate (HIFLD control areas)${un ? `; ${un} reporting grids have no shape yet` : ''}. Gray areas have no data for this hour.`;
+  $('#map-note').textContent = note;
+}
+
+function mapLegend() {
+  const m = MM[S.mm], el = $('#map-legend');
+  if (m.div) {
+    const pos = css('--seq').split(',').map(x => x.trim()), neg = css('--div-neg').split(',').map(x => x.trim());
+    el.innerHTML = `<span>exports 50%+</span><span class="bar" style="background:linear-gradient(90deg,${[...neg, css('--div-mid'), ...pos].join(',')})"></span><span>imports 50%+</span>`;
+  } else {
+    const ramp = css('--seq').split(',').map(x => x.trim());
+    el.innerHTML = `<span>${m.fmt(m.lo)}</span><span class="bar" style="background:linear-gradient(90deg,${ramp.join(',')})"></span><span>${m.fmt(m.hi)}${S.mm === 'clean' ? '' : '+'}</span>`;
+  }
+  el.innerHTML += `<span style="margin-left:10px"><i class="swatch" style="background:var(--raise);border:1px solid var(--border)"></i>no data</span>`;
+}
+
+function mapSide() {
+  const el = $('#map-side'), D = mapData, H = D.by[mapIdx], code = S.ba, r = H.rows.get(code);
+  const inMap = MAP.bounds.features.some(f => f.properties.code === code);
+  if (!inMap) {
+    const flows = H.flows, tot = flows.reduce((a, f) => a + f.m, 0);
+    const us = H.rows.get('US48');
+    el.innerHTML = `<h2>All grids</h2><p class="note">Click a grid on the map to see its imports and exports this hour.</p>
+      <div class="kv"><span>US48 generated intensity</span><span>${us?.g == null ? '–' : N0.format(us.g) + ' g/kWh'}</span>
+      <span>Low carbon share</span><span>${pct(us?.lc)}</span>
+      <span>Power moving between grids</span><span>${flows.length ? power(tot) : '–'}</span></div>
+      ${flows.length ? `<table><thead><tr><th>Largest flows</th><th class="num">Power</th></tr></thead><tbody>${[...flows].sort((a, b) => b.m - a.m).slice(0, 8).map(f => `<tr><td>${esc(f.a)} → ${esc(f.b)}</td><td class="num">${power(f.m)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+    return;
+  }
+  const mine = H.flows.filter(f => f.a === code || f.b === code).sort((a, b) => b.m - a.m);
+  el.innerHTML = `<h2>${esc(code)}</h2><p class="note" style="margin:0">${esc(RESP[code]?.name || '')}</p>
+    <div class="kv">
+      <span>Generated intensity</span><span>${r?.g == null ? '–' : N0.format(r.g) + ' g/kWh'}</span>
+      <span>Consumed intensity</span><span>${r?.c == null ? '–' : N0.format(r.c) + ' g/kWh'}</span>
+      <span>Low carbon share</span><span>${pct(r?.lc)}</span>
+      <span>Generation</span><span>${r?.gen == null ? '–' : power(r.gen)}</span>
+      <span>Imports</span><span>${r?.im == null ? '–' : power(r.im)}</span>
+      <span>Exports</span><span>${r?.ex == null ? '–' : power(r.ex)}</span>
+    </div>
+    ${mine.length ? `<table><thead><tr><th>This hour</th><th class="num">Power</th></tr></thead><tbody>${mine.map(f => { const inb = f.b === code, p = inb ? f.a : f.b; return `<tr><td>${inb ? 'from' : 'to'} <span class="code">${esc(p)}</span> ${esc(partnerName(p))}</td><td class="num">${power(f.m)}</td></tr>`; }).join('')}</tbody></table>` : `<p class="note">No flows reported for this hour.</p>`}
+    <p style="margin-top:12px"><button class="btn" data-goto="carbon">Open in Carbon</button> <button class="btn" data-goto="mix">Fuel mix</button></p>`;
+}
+
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer = null; const b = $('#map-play'); if (b) b.textContent = 'Play'; } }
+function wireMap() {
+  const el = $('#map');
+  el.addEventListener('pointermove', e => {
+    const tip = el.querySelector('.tip'); if (!tip) return;
+    const p = e.target.closest('path.ba');
+    if (!p || !mapData) { tip.style.display = 'none'; return; }
+    const c = p.dataset.code, H = mapData.by[mapIdx], r = H.rows.get(c), v = metricOf(r);
+    const fl = H.flows.filter(f => f.a === c || f.b === c).sort((a, b) => b.m - a.m).slice(0, 3);
+    tip.innerHTML = `<div class="tt">${esc(c)} · ${esc(RESP[c]?.name || '')}</div>
+      <div class="row"><span>${esc(MM[S.mm].title.split(',')[0])}</span><span>${v == null ? 'no data' : MM[S.mm].fmt(v)}</span></div>
+      ${S.mm !== 'produced' && r?.g != null ? `<div class="row muted"><span>Generated intensity</span><span>${N0.format(r.g)} g/kWh</span></div>` : ''}
+      ${S.mm !== 'consumed' && r?.c != null ? `<div class="row muted"><span>Consumed intensity</span><span>${N0.format(r.c)} g/kWh</span></div>` : ''}
+      ${fl.map(f => `<div class="row muted"><span>${f.b === c ? 'from ' + esc(f.a) : 'to ' + esc(f.b)}</span><span>${power(f.m)}</span></div>`).join('')}`;
+    tip.style.display = 'block';
+    const r0 = el.getBoundingClientRect(), x = e.clientX - r0.left, y = e.clientY - r0.top, tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = (x + 14 + tw > r0.width ? x - tw - 14 : x + 14) + 'px';
+    tip.style.top = Math.max(0, Math.min(r0.height - th, y - th / 2)) + 'px';
+  });
+  el.addEventListener('pointerleave', () => { const tip = el.querySelector('.tip'); if (tip) tip.style.display = 'none'; });
+  el.addEventListener('click', e => { const p = e.target.closest('path.ba'); if (p) { S.ba = p.dataset.code; render(); } });
+  $('#map-hour').addEventListener('input', e => { stopPlay(); mapIdx = +e.target.value; drawMap(); });
+  $('#map-latest').addEventListener('click', () => { stopPlay(); if (!mapData) return; mapIdx = defaultIdx(mapData); $('#map-hour').value = mapIdx; drawMap(); });
+  $('#map-play').addEventListener('click', e => {
+    if (playTimer) return stopPlay();
+    if (!mapData) return;
+    if (mapIdx >= mapData.hours.length - 1) mapIdx = 0;
+    e.target.textContent = 'Pause';
+    playTimer = setInterval(() => {
+      if (mapIdx >= mapData.hours.length - 1) return stopPlay();
+      mapIdx++; $('#map-hour').value = mapIdx; drawMap();
+    }, 450);
+  });
+  $('#map-metric').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.mm = b.dataset.mm;
+    if (mapData && usesFlows() && !mapData.by[mapIdx]?.flows.length && mapData.lastFlow >= 0) mapIdx = mapData.lastFlow;
+    render();
+  });
+  let rt = null;
+  new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === 'map') drawMap(); }, 120); }).observe(el);
+}
+
 // ---------------------------------------------------------------- shell
 function baOptions(filter = () => true) {
   const regions = respondents.filter(r => r.kind === 'region' && filter(r.code));
@@ -1146,7 +1499,8 @@ function renderFresh() {
   $('#fresh').innerHTML = `Data through <b>${esc(fmtHour(latestMs, tz))}</b>. EIA publishes about a day behind; this site checks for new hours every hour.${recentNote}`;
 }
 function setView(v) {
-  if (!['overview', 'mix', 'carbon', 'compare', 'quality'].includes(v)) v = 'overview';
+  if (!['overview', 'map', 'mix', 'carbon', 'compare', 'quality'].includes(v)) v = 'overview';
+  if (v !== 'map') stopPlay();
   S.view = v;
   for (const b of $$('nav.tabs button')) b.setAttribute('aria-selected', String(b.dataset.view === v));
   for (const s of $$('section.view')) s.classList.toggle('on', s.id === 'v-' + v);
@@ -1159,7 +1513,7 @@ function render() {
   renderFresh();
   for (const seg of $$('.seg.range')) seg.innerHTML = RANGES.map(r => `<button data-r="${r[0]}" aria-pressed="${r[0] === S.range}">${r[1]}</button>`).join('');
   for (const b of $$('#mix-mode button')) b.setAttribute('aria-pressed', String(b.dataset.m === S.mode));
-  ({ overview: renderOverview, mix: renderMix, carbon: renderCarbon, compare: renderCompare, quality: renderQuality })[S.view]();
+  ({ overview: renderOverview, map: renderMap, mix: renderMix, carbon: renderCarbon, compare: renderCompare, quality: renderQuality })[S.view]();
 }
 
 function wire() {
@@ -1175,6 +1529,11 @@ function wire() {
     const rm = e.target.closest('[data-rm]'); if (rm) { S.cmp = S.cmp.filter(c => c !== rm.dataset.rm); render(); return; }
     const tb = e.target.closest('[data-table]'); if (tb) { const el = $(`#${tb.dataset.table}-table`); el.classList.toggle('on'); if (el.classList.contains('on')) renderTable(tb.dataset.table); tb.textContent = el.classList.contains('on') ? 'Hide table' : 'Table'; return; }
     const cs = e.target.closest('[data-csv]'); if (cs) { downloadCsv(cs.dataset.csv); return; }
+  });
+  wireMap();
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-goto]'); if (g) { setView(g.dataset.goto); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const pr = e.target.closest('#nx-partners tr.pick'); if (pr) { S.ba = pr.dataset.code; render(); }
   });
   $('#cmp-add').addEventListener('change', e => { if (e.target.value && S.cmp.length < 4) { S.cmp.push(e.target.value); render(); } });
   $('#cmp-metric').addEventListener('change', e => { S.metric = e.target.value; render(); });
@@ -1200,6 +1559,7 @@ async function main() {
   charts.year = new BarChart($('#year-chart'), { height: 220, pad: { t: 22 } });
   charts.cy = new XYChart($('#cmp-year'), { height: 280 });
   charts.cd = new XYChart($('#cmp-day'), { height: 280 });
+  charts.nx = new XYChart($('#nx-chart'), { height: 220 });
   for (const c of Object.values(charts)) c.message('Loading…');
   if (DATA_URL.includes('REPLACE_ME')) { $('#fresh').innerHTML = '<span class="err">Set DATA_URL near the top of the script to your R2 bucket\'s public URL.</span>'; return; }
   try {

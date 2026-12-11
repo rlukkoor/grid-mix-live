@@ -3,3 +3,4 @@ pandas
 pyarrow
 duckdb
 boto3
+shapely

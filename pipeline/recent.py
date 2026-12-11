@@ -24,10 +24,12 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pandas as pd
 import requests
 
 import backfill as b
 import r2
+from flows import REGIONS, pair_flows, trace
 
 HERE = Path(__file__).resolve().parent
 MAX_DAYS = 31
@@ -61,6 +63,7 @@ def main():
     session = requests.Session()
     fuel = b.fetch_range(session, "fuel", start.strftime(FMT), now.strftime(FMT), None, key)
     region = b.fetch_range(session, "region", start.strftime(FMT), now.strftime(FMT), None, key)
+    ix = b.fetch_range(session, "interchange", start.strftime(FMT), now.strftime(FMT), None, key)
     if fuel.empty:
         raise SystemExit("EIA returned no fuel rows for the window, leaving recent.json as is")
     fuel = fuel.dropna(subset=["value"]).drop_duplicates(["respondent", "fueltype", "period"])
@@ -138,11 +141,50 @@ def main():
         for field in names.values():
             e[field] = [num(v) for v in e[field]]
 
+    # Flows between grids and consumed intensity (interchange arrives about two days late)
+    flows_doc = None
+    if not ix.empty:
+        ixd = pd.DataFrame({"ts": pd.to_datetime(ix["period"], format=FMT), "fromba": ix["fromba"],
+                            "toba": ix["toba"], "mwh": pd.to_numeric(ix["value"], errors="coerce")})
+        ixd = ixd[(ixd["ts"] >= start) & (ixd["ts"] < start + timedelta(hours=n))]
+        fl = pair_flows(ixd)
+        rows = []
+        for code, e in out.items():
+            if code in REGIONS:
+                continue
+            for i in range(n):
+                if e["gen_mwh"][i] is not None:
+                    rows.append((code, start + timedelta(hours=i), e["gen_mwh"][i], e["intensity_g_per_kwh"][i]))
+        h = pd.DataFrame(rows, columns=["respondent", "ts", "gen_mwh", "intensity"])
+        us = out.get("US48", {}).get("intensity_g_per_kwh") or [None] * n
+        fb = pd.Series([v if v is not None else float("nan") for v in us],
+                       index=[start + timedelta(hours=i) for i in range(n)], dtype=float)
+        tr = trace(h, fl, fb)
+        for code, e in out.items():
+            if code not in REGIONS:
+                e["consumed_g_per_kwh"], e["import_mwh"], e["export_mwh"] = [None] * n, [None] * n, [None] * n
+        for r in tr.itertuples(index=False):
+            e = out.get(r.respondent)
+            if e is None:
+                continue
+            i = int((r.ts - start).total_seconds() // 3600)
+            if 0 <= i < n:
+                e["consumed_g_per_kwh"][i] = None if r.consumed_g_per_kwh != r.consumed_g_per_kwh else round(r.consumed_g_per_kwh, 1)
+                e["import_mwh"][i], e["export_mwh"][i] = num(r.import_mwh), num(r.export_mwh)
+        pairs = {}
+        for r in fl.itertuples(index=False):
+            a, bb = sorted((r.from_ba, r.to_ba))
+            sign = 1 if r.from_ba == a else -1
+            i = int((r.ts - start).total_seconds() // 3600)
+            pairs.setdefault((a, bb), [None] * n)[i] = num(sign * r.mwh)
+        flows_doc = {"pairs": [list(k) for k in pairs], "mwh": list(pairs.values())}
+
     doc = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "start": start.strftime("%Y-%m-%dT%H:00Z"),
         "hours": n,
         "respondents": out,
+        "flows": flows_doc,   # per pair [a, b]: hourly MWh, positive when power goes from a to b
     }
     body = gzip.compress(json.dumps(doc, separators=(",", ":")).encode(), mtime=0)
     r2.put(s3, "recent.json", body, "application/json", "public, max-age=300", encoding="gzip")
