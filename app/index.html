@@ -826,7 +826,8 @@ const COLS = {
 };
 // Parquet history for the given years, plus the recent hours (which win where they overlap)
 function src(kind, y0, y1) {
-  const files = (manifest.files[kind] || []).filter(f => f.year >= y0 && f.year <= y1).map(f => `'${DATA_URL}/${f.path}'`);
+  // the content hash in the URL keeps browsers from mixing a rebuilt file with pieces of a cached one
+  const files = (manifest.files[kind] || []).filter(f => f.year >= y0 && f.year <= y1).map(f => `'${DATA_URL}/${f.path}?v=${f.md5 ? f.md5.slice(0, 12) : encodeURIComponent(manifest.generated_at)}'`);
   const partsSql = [];
   // files built before flow tracing have no flow columns: fill them with nulls
   const cols = kind === 'hourly' && !('flows_latest_hour' in manifest) ? COLS.hourly.replace('consumed_g_per_kwh, import_mwh, export_mwh', 'NULL::DOUBLE AS consumed_g_per_kwh, NULL::DOUBLE AS import_mwh, NULL::DOUBLE AS export_mwh') : COLS[kind];

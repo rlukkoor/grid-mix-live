@@ -33,6 +33,7 @@ Examples
   python build_parquet.py --raw data/sample
 """
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -204,7 +205,9 @@ def main():
                 COPY (SELECT * FROM ({sel}) WHERE year(ts_utc) = {y} ORDER BY {order[name]})
                 TO '{path}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {ROW_GROUP})""")
             files[name].append({"path": f"{name}/{y}.parquet", "year": y, "rows": n,
-                                "bytes": path.stat().st_size})
+                                "bytes": path.stat().st_size,
+                                # the page adds this to the URL, so a rebuilt file is never mixed with a cached copy
+                                "md5": hashlib.md5(path.read_bytes()).hexdigest()})
             print(f"  {name}/{y}.parquet  {n:,} rows  {path.stat().st_size / 1e6:.1f} MB")
 
     print("Writing metadata ...")
